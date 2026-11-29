@@ -90,7 +90,7 @@ test('playing a recent song preserves its URI rather than choosing playlist posi
 test('playlists fetch every page automatically and preserve duplicates and unavailable positions',async()=>{
  const s=await screen({playlistItems:(p,w)=>({items:p.offset===0?[{item:w.GlassDemo.tracks[0]},{item:null},{item:w.GlassDemo.tracks[0]}]:[{item:w.GlassDemo.tracks[1]}],total:4,next:p.offset===0?'more':null})});
  try{
-  await s.w.openCollection({type:'playlist',id:'0000000000000000000010',uri:'spotify:playlist:0000000000000000000010',title:'Test'});
+  s.$('home-playlists').querySelector('.card').click();await wait(220);
   assert.deepEqual(s.calls.filter(x=>x.action==='playlistItems').map(x=>x.p.offset),[0,3]);
   assert.equal(s.$('collection-results').querySelectorAll('.row').length,3);
   assert.equal(s.$('collection-more'),null);assert.equal(s.$('library-more'),null);
@@ -102,7 +102,7 @@ test('a failed automatic page keeps existing songs and provides retry without du
  let fail=true;
  const s=await screen({playlistItems:(p,w)=>{if(p.offset>0&&fail)throw new Error('Connection interrupted');return {items:[{item:w.GlassDemo.tracks[p.offset?1:0]}],total:2,next:p.offset===0?'more':null};}});
  try{
-  await s.w.openCollection({type:'playlist',id:'0000000000000000000010',uri:'spotify:playlist:0000000000000000000010',title:'Test'});
+  s.$('home-playlists').querySelector('.card').click();await wait(220);
   assert.equal(s.$('collection-results').querySelectorAll('.row').length,1);assert.match(s.$('collection-loading').textContent,/Connection interrupted/);
   fail=false;s.$('collection-loading').querySelector('button').click();await wait(60);
   assert.equal(s.$('collection-results').querySelectorAll('.row').length,2);assert.equal(s.$('collection-loading').hidden,true);
