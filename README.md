@@ -2,7 +2,7 @@
 
 A personal Android listening companion with a dark frosted-glass interface. Spotify plays the music on your phone; GLASS supplies the controls and browsing interface. No hosting subscription, audio proxy or Client Secret.
 
-**Status: source prototype.** Java code compiled against Android 15 API classes and Spotify App Remote 0.8.0. Four Node tests pass. No APK has yet been built or installed; real account authorisation, WebView rendering and playback need device verification. This is not a promise of feature parity with Spotify.
+**Status: installable prototype.** The Android APK build, Android lint checks and all four music-data tests passed on GitHub Actions. Live Spotify authorisation, screen rendering and playback still need testing on your phone. See [PHONE-SETUP.md](PHONE-SETUP.md) for installation and the exact signing fingerprint for the first APK. This is not a promise of feature parity with Spotify.
 
 ## Included
 
