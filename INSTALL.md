@@ -1,27 +1,21 @@
-# Install GLASS v0.2.0
+# Install GLASS v0.2.1
 
-Use **GLASS-v0.2.0.apk**, the signed installer delivered in the conversation. Do not use `app-release-unsigned.apk` or older APKs.
+Download the signed **GLASS-v0.2.1.zip** delivered in the conversation. Extract it in your file manager and open **GLASS-v0.2.1.apk**. Do not use older APKs, unsigned build intermediates or encrypted signing inputs.
 
-1. Download the signed installer before removing your existing GLASS. Save any local bookmarks you need; the one-time reinstall clears GLASS settings/bookmarks/sign-in.
-2. Uninstall the old GLASS, then open the new signed APK. Allow installation from your browser/file manager if Android asks. Spotify itself stays installed.
-3. In your existing Spotify Developer Dashboard app, add Android package `in.joel.glass` and this **new** SHA-1, then click Add and Save:
+This version removes notification-listener access after Play Protect blocked v0.2.0. It does not ask you to turn off Play Protect. Acceptance still needs testing on the phone.
+
+- If permanent-key v0.2.0 already installed: open v0.2.1 as an update; do not uninstall.
+- If prototype v0.1.1 is still installed: the already approved one-time uninstall/reinstall is needed because its old key was lost. Save local bookmarks first. Spotify itself stays installed.
+- If GLASS is already uninstalled: install v0.2.1 directly.
+
+In the existing Spotify Developer Dashboard app, add Android package `in.joel.glass` with the permanent release SHA-1 below, then click **Add** and **Save**. If already registered for v0.2.0, it is unchanged:
 
 ```text
 F2:6C:07:B7:B1:BC:30:79:81:C9:9F:B8:F4:D8:78:E6:3C:F0:ED:98
 ```
 
-4. Keep redirect `glassmusic://callback`. Keep the same Spotify Client ID; never paste a Client Secret into GLASS.
-5. Open GLASS Settings, save your Client ID, connect the player, and enable Spotify sync/sign in for library and playlist permissions.
-6. Add GLASS widgets from your launcher's widget picker. In GLASS widget settings, enable optional media access for controls while the app is closed.
+Keep redirect `glassmusic://callback` and your existing Client ID. In GLASS Settings, save the Client ID, connect the player and enable Spotify sync. Never enter a Client Secret in the app.
 
-The Spotify account library remains in your Spotify account. The app has an in-app player interface; Spotify supplies playback and owns lock-screen controls. A separate GLASS Origin Island is not implemented.
+Widgets show the last playback snapshot received by GLASS. Tapping any playback icon opens the in-app player; use that player's controls. This version does not monitor notifications or continuously update widgets in the background. Spotify supplies lock-screen controls and any supported Origin Island display.
 
-Keep **GLASS-permanent-signing-backup.zip** private and save a second copy. It contains the key required for every future update. Future updates can install over this v0.2 release when signed with the same key and a higher version code. GitHub automatic signing needs the two Actions secrets described in the backup; it has not been configured automatically.
-
-Installer SHA-256:
-
-```text
-446b34ee8e6b88e623f19345068f9464b4778ee250cf063fb176076df368f50d
-```
-
-The installer passed Android signature and alignment checks. Installation, widgets and live Spotify operations still require verification on the physical phone.
+Keep **GLASS-permanent-signing-backup.zip** private and save a second copy. It is still the same permanent key and is required for future updates. Automatic GitHub signing still needs the two private Actions secrets described in that backup.

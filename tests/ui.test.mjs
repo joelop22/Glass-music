@@ -62,7 +62,7 @@ test('playlist creation defaults to private and blocks duplicate submits',async(
  }finally{s.close();}
 });
 test('widgets call native pinning and do not create a second media player',async()=>{
- const s=await screen();try{s.$('pin-compact').click();s.$('pin-expanded').click();assert.deepEqual(s.calls.filter(x=>x.action==='pinWidget').map(x=>x.kind),['compact','expanded']);assert.match(s.$('widgets').textContent,/Spotify’s real playback session/);}finally{s.close();}
+ const s=await screen();try{s.$('pin-compact').click();s.$('pin-expanded').click();assert.deepEqual(s.calls.filter(x=>x.action==='pinWidget').map(x=>x.kind),['compact','expanded']);assert.match(s.$('widgets').textContent,/Spotify’s real playback session/);assert.equal(s.$('enable-media-access'),null);assert.match(s.$('widgets').textContent,/do not monitor playback in the background/);}finally{s.close();}
 });
 test('remote metadata is rendered as text and insecure artwork is rejected',async()=>{
  const s=await screen();try{s.w.glassEvent('player',{uri:s.w.GlassDemo.tracks[0].uri,title:'<img src=x onerror=alert(1)>',artist:'<script>bad</script>',image:'javascript:alert(1)'});assert.equal(s.$('track-title').querySelector('img'),null);assert.match(s.$('track-title').textContent,/<img/);assert.ok(!s.$('full-art').querySelector('img')?.src.startsWith('javascript:'));}finally{s.close();}

@@ -37,6 +37,10 @@ jobs:
           npm test
           python3 -m unittest discover -s tests -p '*_test.py'
           ./gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease :app:lintRelease
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump xmltree app/build/outputs/apk/release/app-release-unsigned.apk --file AndroidManifest.xml > merged-manifest.txt
+          if grep -E 'READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE|BIND_ACCESSIBILITY_SERVICE|MEDIA_CONTENT_CONTROL|NotificationListenerService|AccessibilityService' merged-manifest.txt; then
+            echo 'Unexpected sensitive permission or service in merged APK'; exit 1
+          fi
       - name: Show Android check failures
         if: failure()
         run: |
@@ -49,6 +53,15 @@ jobs:
           path: |
             app/build/reports/lint-results-release.html
             app/build/reports/tests/testReleaseUnitTest/
+          retention-days: 14
+      - name: Prepare encrypted input for private signing
+        run: |
+          openssl cms -encrypt -binary -aes256 -in app/build/outputs/apk/release/app-release-unsigned.apk -outform DER -out GLASS-release-for-signing.p7m signing/release.pem
+      - name: Upload encrypted signing input (not an installer)
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLASS-encrypted-signing-input
+          path: GLASS-release-for-signing.p7m
           retention-days: 14
       - name: Load permanent release key
         id: signing

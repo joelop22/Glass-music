@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> { if(isDestroyed())return; if(ready) web.evaluateJavascript(script,null); else pending.add(script); });
     }
     private void error(String message) { event("error",obj("message",message)); }
-    private void settings() { event("settings",obj("clientId",prefs.getString("clientId",""),"authorized",String.valueOf(!secret("refresh").isEmpty()),"fingerprint",fingerprint(),"packageName",getPackageName(),"syncEnabled",String.valueOf(prefs.getInt("scopeVersion",0)>=2),"mediaAccess",String.valueOf(SpotifyMediaAccess.enabled(this)))); }
+    private void settings() { event("settings",obj("clientId",prefs.getString("clientId",""),"authorized",String.valueOf(!secret("refresh").isEmpty()),"fingerprint",fingerprint(),"packageName",getPackageName(),"syncEnabled",String.valueOf(prefs.getInt("scopeVersion",0)>=2))); }
     @SuppressWarnings("deprecation")
     private String fingerprint() {
         try {
@@ -330,9 +330,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void authorize(){runOnUiThread(() -> MainActivity.this.authorize());}
         @JavascriptInterface public void logout(){runOnUiThread(() -> {wantRemote=false;disconnect();synchronized(accountLock){accountEpoch.incrementAndGet();String id=prefs.getString("clientId","");prefs.edit().clear().putString("clientId",id).apply();}MediaState.clear(MainActivity.this);settings();event("logout",obj("status","done"));});}
         @JavascriptInterface public void ready(){runOnUiThread(() -> {settings();event("media",MediaState.read(MainActivity.this));});}
-        @JavascriptInterface public void enableMediaAccess(){runOnUiThread(() -> {
-            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-        });}
         @JavascriptInterface public void systemMediaSettings(){runOnUiThread(() -> {
             startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,"com.spotify.music"));
         });}
@@ -359,7 +356,7 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void command(String action,String value){runOnUiThread(() -> {
-            if(remote==null||!remote.isConnected()){if(SpotifyMediaAccess.dispatch(MainActivity.this,action,value))return;error("Connect to Spotify in Settings first.");return;}
+            if(remote==null||!remote.isConnected()){error("Connect to Spotify in Settings first.");return;}
             try {
                 switch(action){
                     case "play": if(!value.matches("spotify:(track|album|playlist|artist):[A-Za-z0-9]{22}")){error("Use a valid Spotify song, album or playlist link.");return;} remote.getPlayerApi().play(value).setErrorCallback(e -> error("Spotify could not play this item."));break;
