@@ -6,19 +6,10 @@ android {
         applicationId 'in.joel.glass'
         minSdk 26
         targetSdk 35
-        versionCode 20
-        versionName '0.2.0'
+        versionCode 30
+        versionName '0.3.0'
     }
     signingConfigs {
-        update {
-            def keyPath = System.getenv("GLASS_UPDATE_KEYSTORE")
-            if (keyPath) {
-                storeFile file(keyPath)
-                storePassword "android"
-                keyAlias "androiddebugkey"
-                keyPassword "android"
-            }
-        }
         debug {
             def suppliedKey = new File(System.getProperty("user.home"), ".android/debug.keystore")
             if (suppliedKey.exists()) {
@@ -32,7 +23,6 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            if (System.getenv("GLASS_UPDATE_KEYSTORE")) signingConfig signingConfigs.update
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

@@ -13,12 +13,12 @@ async function screen(overrides={}){
  const calls=[];
  w.GlassNative={
   ready(){w.glassEvent('settings',{clientId:'a'.repeat(32),authorized:'true',syncEnabled:'true',mediaAccess:'false',packageName:'in.joel.glass',fingerprint:'TEST'});w.glassEvent('resume',{});},
-  library(id,action,payload){const p=JSON.parse(payload);calls.push({action,p});Promise.resolve().then(()=>overrides[action]?overrides[action](p,w):w.GlassDemo.request(action,p)).then(data=>w.glassEvent('response',{id,data}),e=>w.glassEvent('response',{id,error:e.message}));},
+  library(id,action,payload){const p=JSON.parse(payload);calls.push({action,p});Promise.resolve().then(()=>overrides[action]?overrides[action](p,w):w.GlassDemo.request(action,p)).then(data=>w.glassEvent('response',{id,data}),e=>w.glassEvent('response',{id,error:e.message,retryAfterMs:e.retryAfterMs||0}));},
   command(action,value){calls.push({action:'command',command:action,value});},
   pinWidget(kind){calls.push({action:'pinWidget',kind});},
-  configure(){},connect(){},authorize(){},logout(){},enableMediaAccess(){},copyFingerprint(){},systemMediaSettings(){}
+  displayOptions(payload){calls.push({action:'displayOptions',p:JSON.parse(payload)});},standbyWindow(enabled){calls.push({action:'standbyWindow',enabled});},standbyDim(){},screenSaverSettings(){},configure(){},connect(){},authorize(){},logout(){},copyFingerprint(){},systemMediaSettings(){}
  };
- w.eval(['icons.js','core.js','demo.js','app.js'].map(file=>fs.readFileSync(path.join(root,file),'utf8')).join('\n;\n'));
+ w.eval(['icons.js','core.js','display-core.js','demo.js','app.js','features.js'].map(file=>fs.readFileSync(path.join(root,file),'utf8')).join('\n;\n'));
  await wait(350);
  return {dom,w,calls,$:id=>w.document.getElementById(id),close:()=>dom.window.close()};
 }
@@ -62,7 +62,7 @@ test('playlist creation defaults to private and blocks duplicate submits',async(
  }finally{s.close();}
 });
 test('widgets call native pinning and do not create a second media player',async()=>{
- const s=await screen();try{s.$('pin-compact').click();s.$('pin-expanded').click();assert.deepEqual(s.calls.filter(x=>x.action==='pinWidget').map(x=>x.kind),['compact','expanded']);assert.match(s.$('widgets').textContent,/Spotify’s real playback session/);}finally{s.close();}
+ const s=await screen();try{s.$('pin-compact').click();s.$('pin-expanded').click();assert.deepEqual(s.calls.filter(x=>x.action==='pinWidget').map(x=>x.kind),['compact','expanded']);assert.match(s.$('widgets').textContent,/Spotify’s real playback session/);assert.equal(s.$('enable-media-access'),null);assert.match(s.$('widgets').textContent,/do not monitor playback in the background/);}finally{s.close();}
 });
 test('remote metadata is rendered as text and insecure artwork is rejected',async()=>{
  const s=await screen();try{s.w.glassEvent('player',{uri:s.w.GlassDemo.tracks[0].uri,title:'<img src=x onerror=alert(1)>',artist:'<script>bad</script>',image:'javascript:alert(1)'});assert.equal(s.$('track-title').querySelector('img'),null);assert.match(s.$('track-title').textContent,/<img/);assert.ok(!s.$('full-art').querySelector('img')?.src.startsWith('javascript:'));}finally{s.close();}
@@ -84,5 +84,58 @@ test('playing a recent song preserves its URI rather than choosing playlist posi
   s.$('home-recent').querySelectorAll('button')[1].click();await wait(30);
   const request=s.calls.findLast(c=>c.action==='playContext');
   assert.equal(request.p.uri,s.w.GlassDemo.tracks[1].uri);assert.equal(request.p.position,undefined);
+ }finally{s.close();}
+});
+
+test('playlists fetch every page automatically and preserve duplicates and unavailable positions',async()=>{
+ const s=await screen({playlistItems:(p,w)=>({items:p.offset===0?[{item:w.GlassDemo.tracks[0]},{item:null},{item:w.GlassDemo.tracks[0]}]:[{item:w.GlassDemo.tracks[1]}],total:4,next:p.offset===0?'more':null})});
+ try{
+  s.$('home-playlists').querySelector('.card').click();await wait(220);
+  assert.deepEqual(s.calls.filter(x=>x.action==='playlistItems').map(x=>x.p.offset),[0,3]);
+  assert.equal(s.$('collection-results').querySelectorAll('.row').length,3);
+  assert.equal(s.$('collection-more'),null);assert.equal(s.$('library-more'),null);
+  s.$('collection-results').querySelectorAll('.row-play')[2].click();await wait(20);
+  assert.equal(s.calls.findLast(x=>x.action==='playContext').p.position,3);
+ }finally{s.close();}
+});
+test('a failed automatic page keeps existing songs and provides retry without duplicates',async()=>{
+ let fail=true;
+ const s=await screen({playlistItems:(p,w)=>{if(p.offset>0&&fail)throw new Error('Connection interrupted');return {items:[{item:w.GlassDemo.tracks[p.offset?1:0]}],total:2,next:p.offset===0?'more':null};}});
+ try{
+  s.$('home-playlists').querySelector('.card').click();await wait(220);
+  assert.equal(s.$('collection-results').querySelectorAll('.row').length,1);assert.match(s.$('collection-loading').textContent,/Connection interrupted/);
+  fail=false;s.$('collection-loading').querySelector('button').click();await wait(60);
+  assert.equal(s.$('collection-results').querySelectorAll('.row').length,2);assert.equal(s.$('collection-loading').hidden,true);
+ }finally{s.close();}
+});
+test('accent slider persists the chosen hue and native preferences restore it',async()=>{
+ const s=await screen();try{
+  s.$('accent-hue').value='110';s.$('accent-hue').dispatchEvent(new s.w.Event('input'));await wait(100);
+  assert.equal(s.w.document.documentElement.style.getPropertyValue('--hue'),'110');
+  assert.equal(JSON.parse(s.w.localStorage.getItem('glass.display.v3')).hue,110);
+  assert.equal(s.calls.findLast(x=>x.action==='displayOptions').p.hue,110);
+  s.w.glassEvent('preferences',{hue:310,rotation:'portrait'});assert.equal(s.$('accent-hue').value,'310');assert.equal(s.w.document.body.classList.contains('portrait-player'),true);
+  assert.equal(s.$('brand-home'),null);
+ }finally{s.close();}
+});
+test('StandBy enters only with enabled charging conditions and exits when unplugged',async()=>{
+ const s=await screen();try{
+  s.$('standby-enabled').checked=true;s.$('standby-enabled').dispatchEvent(new s.w.Event('change'));
+  s.w.glassEvent('environment',{foreground:true,charging:true,landscape:false,level:82});assert.equal(s.$('standby').open,false);
+  s.w.glassEvent('environment',{foreground:true,charging:true,landscape:true,level:82});assert.equal(s.$('standby').open,true);assert.match(s.$('standby-charge').textContent,/82%/);
+  s.w.glassEvent('environment',{foreground:true,charging:false,landscape:true,level:82});assert.equal(s.$('standby').open,false);
+ }finally{s.close();}
+});
+test('profile shows Spotify recent history without inventing listening-hour totals',async()=>{
+ const s=await screen();try{s.$('settings-button').click();assert.equal(s.$('profile').hidden,false);assert.equal(s.$('profile-name').textContent,'Joel');assert.match(s.$('profile-recent').textContent,/Blue Hour/);assert.match(s.$('profile').textContent,/does not share its official listening-time/);}finally{s.close();}
+});
+
+test('automatic playlist loading waits for Spotify rate limits and resumes the same page',async()=>{
+ let limited=true;
+ const s=await screen({playlistItems:(p,w)=>{if(p.offset>0&&limited){limited=false;const error=new Error('Spotify busy');error.retryAfterMs=30;throw error;}return {items:[{item:w.GlassDemo.tracks[p.offset?1:0]}],total:2,next:p.offset===0?'more':null};}});
+ try{
+  s.$('home-playlists').querySelector('.card').click();await wait(250);
+  assert.deepEqual(s.calls.filter(x=>x.action==='playlistItems').map(x=>x.p.offset),[0,1,1]);
+  assert.equal(s.$('collection-results').querySelectorAll('.row').length,2);assert.equal(s.$('collection-loading').hidden,true);
  }finally{s.close();}
 });

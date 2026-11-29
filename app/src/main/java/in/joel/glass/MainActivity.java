@@ -41,6 +41,18 @@ public class MainActivity extends Activity {
     private PlayerState current;
     private boolean ready, foreground, connecting, wantRemote;
     private int connectionGeneration;
+    private boolean standbyWindow;
+    private float standbyBrightness=-1f;
+    private int batteryLevel=-1;
+    private boolean charging;
+    private final BroadcastReceiver powerReceiver=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            int level=intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL,-1),scale=intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE,100);
+            batteryLevel=level<0||scale<=0?-1:Math.min(100,Math.max(0,level*100/scale));
+            charging=intent.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED,0)!=0;
+            environment();
+        }
+    };
     private volatile long retryAfter;
     private final AtomicInteger accountEpoch=new AtomicInteger();
     private final Object accountLock=new Object();
@@ -66,7 +78,7 @@ public class MainActivity extends Activity {
                 Uri u=r.getUrl();
                 if ("glass.local".equals(u.getHost()) && "https".equals(u.getScheme())) {
                     String name=u.getPath().equals("/") ? "index.html" : u.getPath().substring(1);
-                    if (!Arrays.asList("index.html","app.js","style.css","core.js","icons.js","demo.js").contains(name)) return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
+                    if (!Arrays.asList("index.html","app.js","features.js","display-core.js","style.css","core.js","icons.js","demo.js").contains(name)) return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
                     try { return new WebResourceResponse(name.endsWith("js")?"application/javascript":name.endsWith("css")?"text/css":"text/html", "UTF-8", getAssets().open(name)); }
                     catch(IOException e) { return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0])); }
                 }
@@ -80,6 +92,7 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+        applyRotation();
         if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBack);
         web.setOnApplyWindowInsetsListener((v, insets) -> { v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom()); return insets.consumeSystemWindowInsets(); });
         web.loadUrl("https://glass.local/");
@@ -89,10 +102,11 @@ public class MainActivity extends Activity {
         super.onStart(); foreground=true;
         IntentFilter filter=new IntentFilter(MediaState.ACTION);
         androidx.core.content.ContextCompat.registerReceiver(this,mediaReceiver,filter,MediaState.PERMISSION,null,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+        androidx.core.content.ContextCompat.registerReceiver(this,powerReceiver,new IntentFilter(Intent.ACTION_BATTERY_CHANGED),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         settings(); if(ready)event("resume",obj("status","ready"));
         if(wantRemote)connect(false);
     }
-    @Override protected void onStop() { foreground=false; unregisterReceiver(mediaReceiver); if(!connecting) disconnect(); super.onStop(); }
+    @Override protected void onStop() { foreground=false;environment();setStandbyWindow(false);unregisterReceiver(powerReceiver);unregisterReceiver(mediaReceiver); if(!connecting) disconnect(); super.onStop(); }
     @Override protected void onDestroy() { disconnect(); worker.shutdownNow(); web.removeJavascriptInterface("GlassNative"); web.destroy(); super.onDestroy(); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); callback(intent); if(ready)handleOpenIntent(intent); }
 
@@ -113,7 +127,27 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> { if(isDestroyed())return; if(ready) web.evaluateJavascript(script,null); else pending.add(script); });
     }
     private void error(String message) { event("error",obj("message",message)); }
-    private void settings() { event("settings",obj("clientId",prefs.getString("clientId",""),"authorized",String.valueOf(!secret("refresh").isEmpty()),"fingerprint",fingerprint(),"packageName",getPackageName(),"syncEnabled",String.valueOf(prefs.getInt("scopeVersion",0)>=2),"mediaAccess",String.valueOf(SpotifyMediaAccess.enabled(this)))); }
+    private void settings() { event("settings",obj("clientId",prefs.getString("clientId",""),"authorized",String.valueOf(!secret("refresh").isEmpty()),"fingerprint",fingerprint(),"packageName",getPackageName(),"syncEnabled",String.valueOf(prefs.getInt("scopeVersion",0)>=2))); event("preferences",DisplaySettings.read(this));environment(); }
+    @Override public void onConfigurationChanged(android.content.res.Configuration configuration){
+        super.onConfigurationChanged(configuration);environment();
+    }
+    private void applyRotation(){
+        // Portrait preference changes the player layout; other pages and StandBy can still rotate.
+        int mode=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER;
+        if(getRequestedOrientation()!=mode)setRequestedOrientation(mode);
+    }
+    private void environment(){
+        JSONObject data=new JSONObject();
+        try{data.put("foreground",foreground).put("charging",charging).put("level",batteryLevel).put("landscape",getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE);}catch(JSONException ignored){}
+        event("environment",data);
+    }
+    private void setStandbyWindow(boolean enabled){
+        enabled=enabled&&foreground;
+        android.view.WindowManager.LayoutParams attributes=getWindow().getAttributes();
+        if(enabled&&!standbyWindow){standbyBrightness=attributes.screenBrightness;getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+        if(!enabled&&standbyWindow){getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);attributes.screenBrightness=standbyBrightness;getWindow().setAttributes(attributes);}
+        standbyWindow=enabled;
+    }
     @SuppressWarnings("deprecation")
     private String fingerprint() {
         try {
@@ -308,7 +342,7 @@ public class MainActivity extends Activity {
         } finally {c.disconnect();}
     }
     private Object spotify(SpotifyRequests.Request request)throws Exception {
-        if(System.currentTimeMillis()<retryAfter)throw new IOException("Spotify rate limit is active. Please wait a moment before retrying.");
+        if(System.currentTimeMillis()<retryAfter)throw new IOException("Spotify rate limit is active. Waiting before retrying.");
         try{return http("https://api.spotify.com/v1"+request.path,request.method,request.body,token(),"application/json");}
         catch(SpotifyHttpError e){
             if(e.status!=401)throw e;
@@ -330,8 +364,22 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void authorize(){runOnUiThread(() -> MainActivity.this.authorize());}
         @JavascriptInterface public void logout(){runOnUiThread(() -> {wantRemote=false;disconnect();synchronized(accountLock){accountEpoch.incrementAndGet();String id=prefs.getString("clientId","");prefs.edit().clear().putString("clientId",id).apply();}MediaState.clear(MainActivity.this);settings();event("logout",obj("status","done"));});}
         @JavascriptInterface public void ready(){runOnUiThread(() -> {settings();event("media",MediaState.read(MainActivity.this));});}
-        @JavascriptInterface public void enableMediaAccess(){runOnUiThread(() -> {
-            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        @JavascriptInterface public void displayOptions(String payload){
+            if(payload==null||payload.length()>2048)return;
+            runOnUiThread(() -> {
+                try{DisplaySettings.update(MainActivity.this,new JSONObject(payload));applyRotation();GlassWidget.updateAll(MainActivity.this);event("preferences",DisplaySettings.read(MainActivity.this));}
+                catch(Exception e){error("Could not save display settings.");}
+            });
+        }
+        @JavascriptInterface public void standbyWindow(boolean enabled){runOnUiThread(() -> setStandbyWindow(enabled));}
+        @JavascriptInterface public void standbyDim(boolean dim){runOnUiThread(() -> {
+            if(!standbyWindow)return;
+            android.view.WindowManager.LayoutParams attributes=getWindow().getAttributes();
+            attributes.screenBrightness=dim?.03f:standbyBrightness;getWindow().setAttributes(attributes);
+        });}
+        @JavascriptInterface public void screenSaverSettings(){runOnUiThread(() -> {
+            try{startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS));}
+            catch(android.content.ActivityNotFoundException e){error("OriginOS does not expose screensaver settings on this phone. You can still use in-app StandBy.");}
         });}
         @JavascriptInterface public void systemMediaSettings(){runOnUiThread(() -> {
             startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,"com.spotify.music"));
@@ -354,12 +402,16 @@ public class MainActivity extends Activity {
                     if(epoch!=accountEpoch.get())return;
                     JSONObject response=new JSONObject().put("id",id).put("data",data);event("response",response);
                 }catch(Exception e){
-                    if(epoch==accountEpoch.get())event("response",obj("id",id,"error",e instanceof IOException||e instanceof IllegalArgumentException?e.getMessage():"Could not process this Spotify request. Reload and try again."));
+                    if(epoch==accountEpoch.get()){
+                        JSONObject failure=obj("id",id,"error",e instanceof IOException||e instanceof IllegalArgumentException?e.getMessage():"Could not process this Spotify request. Reload and try again.");
+                        try{failure.put("retryAfterMs",Math.max(0,retryAfter-System.currentTimeMillis()));}catch(JSONException ignored){}
+                        event("response",failure);
+                    }
                 }
             });
         }
         @JavascriptInterface public void command(String action,String value){runOnUiThread(() -> {
-            if(remote==null||!remote.isConnected()){if(SpotifyMediaAccess.dispatch(MainActivity.this,action,value))return;error("Connect to Spotify in Settings first.");return;}
+            if(remote==null||!remote.isConnected()){error("Connect to Spotify in Settings first.");return;}
             try {
                 switch(action){
                     case "play": if(!value.matches("spotify:(track|album|playlist|artist):[A-Za-z0-9]{22}")){error("Use a valid Spotify song, album or playlist link.");return;} remote.getPlayerApi().play(value).setErrorCallback(e -> error("Spotify could not play this item."));break;

@@ -7,13 +7,13 @@
 <TextView android:id="@+id/widget_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#C7D7D4" android:textSize="13sp" android:maxLines="1" android:ellipsize="end"/>
 </LinearLayout>
 </LinearLayout>
-<ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="10dp" android:progressTint="#B9E5D6" android:progressBackgroundTint="#55708B86"/>
+<ImageView android:id="@+id/widget_progress" android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="10dp" android:scaleType="fitXY" android:contentDescription="@string/open_player"/>
 <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical">
 <Chronometer android:id="@+id/widget_elapsed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#C7D7D4" android:textSize="12sp"/>
 <TextView android:id="@+id/widget_progress_text" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textColor="#C7D7D4" android:textSize="12sp"/>
-<ImageButton android:id="@+id/widget_previous" android:layout_width="44dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_previous" android:contentDescription="@string/previous_song"/>
-<ImageButton android:id="@+id/widget_toggle" android:layout_width="48dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_play" android:contentDescription="@string/play_pause"/>
-<ImageButton android:id="@+id/widget_next" android:layout_width="44dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_next" android:contentDescription="@string/next_song"/>
+<ImageButton android:id="@+id/widget_previous" android:layout_width="44dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_previous" android:contentDescription="@string/open_player"/>
+<ImageButton android:id="@+id/widget_toggle" android:layout_width="48dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_play" android:contentDescription="@string/open_player"/>
+<ImageButton android:id="@+id/widget_next" android:layout_width="44dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_next" android:contentDescription="@string/open_player"/>
 <TextView android:id="@+id/widget_library" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center" android:text="@string/library" android:textColor="#B9E5D6" android:textSize="11sp"/>
 </LinearLayout>
 </LinearLayout>

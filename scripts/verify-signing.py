@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare a DER certificate with the installed v0.1.1 certificate. Never reads a private key."""
+"""Compare a DER certificate with the pinned release certificate. Never reads a private key."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -13,10 +13,10 @@ def verify(certificate: bytes, expected: str) -> bool:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('certificate')
-    parser.add_argument('--expected', default='signing/installed-v0.1.1.sha1')
+    parser.add_argument('--expected', default='signing/release.sha1')
     args = parser.parse_args()
     certificate = Path(args.certificate).read_bytes()
     actual = fingerprint(certificate)
     if not verify(certificate, Path(args.expected).read_text()):
-        raise SystemExit('Update blocked: this key does not match the installed GLASS certificate. No replacement key will be generated.')
-    print('Verified original installation certificate:', actual)
+        raise SystemExit('Signing blocked: this key does not match the pinned GLASS release certificate. No replacement key will be generated.')
+    print('Verified pinned release certificate:', actual)

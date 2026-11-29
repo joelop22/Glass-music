@@ -1,22 +1,34 @@
-# GLASS v0.2 — update preparation
+# GLASS v0.2.1 — installation compatibility
 
 This branch implements the next GLASS release. It keeps Android package `in.joel.glass`, WebView origin `https://glass.local`, encrypted preference names and Android Keystore alias unchanged. Version code increases from 2 to 20. Existing local favourites are preserved as Device bookmarks; hearts in the new player save to Spotify.
 
-## Installation is blocked by the missing original signing key
+## v0.2.1 permission change
 
-The v0.1.1 workflow generated a temporary debug keystore because `DEBUG_KEYSTORE_BASE64` was empty. The original artifact contains the APK and its public signing report, but no keystore. A SHA-1 or an installed APK cannot be used in place of the private key to sign an update.
+The owner reported Play Protect's sensitive-data installation block for v0.2.0. Google's guidance documents this block for internet-sideloaded apps that declare notification-listener access. That is the likely trigger, not a confirmed malware finding. v0.2.1 removes the listener service, its implementation and system-session fallback entirely. No notification, SMS, accessibility or privileged media-control access is requested. CI checks the final merged APK manifest as well as the source manifest.
 
-The installed v0.1.1 certificate is:
+Home-screen widgets now show saved snapshots and open the GLASS player when tapped. They do not provide direct background controls or live updates while GLASS is closed. The interface explicitly explains this limitation. The player, Spotify API library sync, queue and playlist features retain the previous implementation. Spotify remains responsible for playback and its system lock-screen/OriginOS display.
+
+Version is 0.2.1/code 21 with the same pinned permanent release key as v0.2.0. If v0.2.0 installed, this can update it; an old v0.1.1 installation still requires the already approved one-time reinstall. Removing the sensitive permission does not guarantee Play Protect acceptance; a remaining block should be investigated or appealed, not worked around by disabling protection.
+
+Official guidance: https://developers.google.com/android/play-protect/warning-dev-guidance
+
+## One-time reinstall approved for v0.2
+
+The original v0.1.1 private signing key was not retained by the old workflow. It cannot be recovered from an APK or its SHA-1. On 29 November 2026 the user approved one reinstall after this limitation was explained.
+
+A permanent RSA 3072-bit release key has now been generated, and a private backup containing the keystore, password and public certificate has been saved for the owner. No private signing material is in this repository. The public release certificate is pinned in `signing/release.sha1`:
 
 ```text
-AD:9E:21:3C:28:80:B1:7B:5E:34:5F:1E:FA:35:F6:1E:F5:A4:99:3B
+F2:6C:07:B7:B1:BC:30:79:81:C9:9F:B8:F4:D8:78:E6:3C:F0:ED:98
 ```
 
-The workflow validates source, tests and an **unsigned** release APK. This is a compilation artifact, not an installable update. It no longer creates a new signing key.
+The v0.2 APK was compiled and tested by CI at source commit `89a875b2dbfe1d6c732609ecebdbb58e70fe45f9`, then signed locally using this permanent key. The Android build-tools 35 apksigner verified APK v2/v3 signatures; zipalign verification passed. Package is `in.joel.glass`, version 0.2.0/code 20, minimum Android 8. The subsequent changes in this commit affect signing/release tooling and documentation only, not the application payload.
 
-Only if the original `androiddebugkey` keystore is recovered can it be configured securely as repository Actions secret `DEBUG_KEYSTORE_BASE64`. Do not commit it or paste its contents into chat. CI exports its public certificate and requires an exact match with `signing/installed-v0.1.1.sha1` before signing any update. A missing key skips publication; a mismatched key fails the gate. The final signed APK is also verified before upload.
+The first installation with the new key requires removing v0.1.1. Local bookmarks, settings and sign-in will be removed; Spotify's account library remains in Spotify. No removal or installation has been performed remotely. Future updates must keep this key, package and increasing version code. Never generate a new key per build.
 
-No APK installation, removal, data clearing, app replacement or package-name change has been performed on the user's phone. No new signing key has been generated for this branch. Do not merge or describe the unsigned artifact as an installable in-place update.
+Follow [INSTALL.md](INSTALL.md) for the signed installer and Spotify setup. The old certificate is retained in `signing/installed-v0.1.1.sha1` for historical reference only.
+
+CI uploads validation reports and a public-certificate-encrypted signing input, never an installable unsigned APK. The latter is decrypted and signed privately for delivery when repository signing secrets are absent. Automatic signed publication requires the owner to configure repository Actions secrets `GLASS_RELEASE_KEYSTORE_BASE64` and `GLASS_RELEASE_PASSWORD` from the private backup. These secrets have **not** been configured automatically. Without them CI passes validation but publishes no installer. On pull requests it never loads the key. The signing script rejects any certificate that differs from `signing/release.sha1`.
 
 ## Implemented
 
@@ -26,16 +38,16 @@ No APK installation, removal, data clearing, app replacement or package-name cha
 - Existing account data and local bookmarks preserved. No automatic transfer of local bookmarks into Spotify; the user can save them using song options.
 - API writes are only initiated by explicit in-app actions. The UI confirms only server-confirmed success. Failed likes stay unsaved; duplicate create submissions are blocked. Errors do not trigger blind retries of playlist creation.
 - Current Spotify playback and widgets share a current-state cache, not a separate audio engine or listening-statistics system.
-- Two native Android home-screen widgets: compact and expanded, tinted translucent backgrounds, artwork, play/pause, previous/next, and tap to open GLASS. The expanded widget has a running elapsed timer and a snapshot progress bar.
-- Optional notification access allows a system media controller to observe/control only Spotify's active session while GLASS is closed. Access is requested only through the user's Settings action. No accessibility service, root or overlay permission.
+- Two native Android home-screen widgets: compact and expanded, tinted backgrounds, saved artwork/progress and tap to open the GLASS player. The elapsed value is a snapshot, not a background timer.
+- No notification-listener service, SMS/accessibility access, root or overlay permission. Playback commands use the already authorised Spotify App Remote connection while GLASS is open.
 - Spotify retains the system media session for lock-screen controls and any existing Origin Island support. No duplicate GLASS media session is created. A separately branded Origin Island integration is not implemented and remains firmware-dependent.
 - Account tokens stay encrypted with the existing Android Keystore key; no tokens are passed to JavaScript. Logout/client changes invalidate in-flight account responses and token saves.
 
-## One-time permission upgrade (after a compatible APK can be installed)
+## Spotify and widget setup
 
-Keep the existing Client ID and Android registration. In GLASS Settings, choose Enable Spotify sync to consent to the added library/playlist/playback scopes. This does not require a new developer app or fingerprint when the original signing key is used.
+Register the permanent release SHA-1 above with package `in.joel.glass` under the existing Spotify developer app. Keep redirect `glassmusic://callback` and the existing Client ID. After installing, save the Client ID, connect the player, and enable Spotify sync to grant the library and playlist scopes.
 
-Pin compact/expanded widgets from GLASS's widget page or your launcher. Optional media access is needed for live widget controls when the app is closed. Lock-screen and Origin Island appearance remains controlled by Spotify and OriginOS.
+Pin compact/expanded widgets from GLASS's widget page or your launcher. This version has no live background widget controls. Lock-screen and Origin Island appearance remains controlled by Spotify and OriginOS.
 
 ## Validation
 
@@ -45,6 +57,6 @@ Physical iQOO Z10x verification is still required for widget placement, permissi
 
 ## Architecture
 
-`MainActivity` retains the working App Remote connection and encrypted PKCE token flow. The bundled WebView UI is rebuilt without a framework migration that would discard the original app storage. `SpotifyRequests` constructs a closed set of API requests and validates IDs, positions and write payloads. `SpotifyMediaListener` observes only Spotify's system session. `MediaState` stores only current metadata/artwork; `GlassWidget` renders it through Android RemoteViews.
+`MainActivity` retains the working App Remote connection and encrypted PKCE token flow. The bundled WebView UI is rebuilt without a framework migration that would discard the original app storage. `SpotifyRequests` constructs a closed set of API requests and validates IDs, positions and write payloads. `MediaState` stores only current metadata/artwork; `GlassWidget` renders it through Android RemoteViews.
 
 No browser streaming SDK, scraped audio, audio downloads, fake listen counts or duplicate audio players are used.

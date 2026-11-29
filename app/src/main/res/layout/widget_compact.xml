@@ -5,7 +5,7 @@
 <TextView android:id="@+id/widget_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#C7D7D4" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"/>
 <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#B9E5D6" android:textSize="11sp" android:maxLines="1"/>
 </LinearLayout>
-<ImageButton android:id="@+id/widget_previous" android:layout_width="40dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_previous" android:contentDescription="@string/previous_song"/>
-<ImageButton android:id="@+id/widget_toggle" android:layout_width="48dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_play" android:contentDescription="@string/play_pause"/>
-<ImageButton android:id="@+id/widget_next" android:layout_width="40dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_next" android:contentDescription="@string/next_song"/>
+<ImageButton android:id="@+id/widget_previous" android:layout_width="40dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_previous" android:contentDescription="@string/open_player"/>
+<ImageButton android:id="@+id/widget_toggle" android:layout_width="48dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_play" android:contentDescription="@string/open_player"/>
+<ImageButton android:id="@+id/widget_next" android:layout_width="40dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_next" android:contentDescription="@string/open_player"/>
 </LinearLayout>
