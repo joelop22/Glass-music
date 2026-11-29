@@ -5,6 +5,11 @@ import android.content.*;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -70,8 +75,8 @@ public class MainActivity extends Activity {
         callback(getIntent());
     }
     @Override protected void onStart() { super.onStart(); foreground=true; if(wantRemote) connect(false); }
-    @Override protected void onStop() { foreground=false; disconnect(); super.onStop(); }
-    @Override protected void onDestroy() { worker.shutdownNow(); web.removeJavascriptInterface("GlassNative"); web.destroy(); super.onDestroy(); }
+    @Override protected void onStop() { foreground=false; if(!connecting) disconnect(); super.onStop(); }
+    @Override protected void onDestroy() { disconnect(); worker.shutdownNow(); web.removeJavascriptInterface("GlassNative"); web.destroy(); super.onDestroy(); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); callback(intent); }
 
     private JSONObject obj(String... values) {
@@ -82,7 +87,46 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> { if(isDestroyed())return; if(ready) web.evaluateJavascript(script,null); else pending.add(script); });
     }
     private void error(String message) { event("error",obj("message",message)); }
-    private void settings() { event("settings",obj("clientId",prefs.getString("clientId",""),"authorized",String.valueOf(!secret("refresh").isEmpty()))); }
+    private void settings() { event("settings",obj("clientId",prefs.getString("clientId",""),"authorized",String.valueOf(!secret("refresh").isEmpty()),"fingerprint",fingerprint(),"packageName",getPackageName())); }
+    @SuppressWarnings("deprecation")
+    private String fingerprint() {
+        try {
+            Signature[] signatures;
+            if(Build.VERSION.SDK_INT >= 28) {
+                android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+                signatures=info.signingInfo.getApkContentsSigners();
+            } else {
+                signatures=getPackageManager().getPackageInfo(getPackageName(),PackageManager.GET_SIGNATURES).signatures;
+            }
+            byte[] digest=MessageDigest.getInstance("SHA-1").digest(signatures[0].toByteArray());
+            StringBuilder result=new StringBuilder();
+            for(byte b:digest) {if(result.length()>0)result.append(":");result.append(String.format(Locale.US,"%02X",b & 0xff));}
+            return result.toString();
+        } catch(Exception e) {return "Unavailable"; }
+    }
+    private void playerFailure(Throwable failure) {
+        // Only report exception names and recognised codes; SDK messages may contain credentials.
+        StringBuilder types=new StringBuilder();
+        boolean serviceUnavailable=false;
+        Throwable cause=failure;
+        for(int i=0;cause!=null && i<5;i++,cause=cause.getCause()) {
+            String name=cause.getClass().getSimpleName().replaceAll("[^A-Za-z0-9_$]","");
+            if(types.length()>0)types.append(" / ");
+            types.append(name);
+            String message=cause.getMessage();
+            if(message!=null && message.contains("AUTHENTICATION_SERVICE_UNAVAILABLE"))serviceUnavailable=true;
+        }
+        String code=types.length()==0?"UnknownConnectionError":types.toString();
+        String help="Check this installation's SHA-1 and package in Spotify Dashboard. Also check your Spotify account is allowed to use the development app.";
+        if(code.contains("NotLoggedIn"))help="Open Spotify and sign in, then return and tap Connect player.";
+        else if(code.contains("OfflineMode"))help="Turn off Offline mode in Spotify and check your internet connection.";
+        else if(code.contains("CouldNotFindSpotifyApp") || code.contains("UnsupportedFeatureVersion"))help="Update the official Spotify app from Google Play, open it once, then reconnect.";
+        else if(serviceUnavailable) {code+=" / AUTHENTICATION_SERVICE_UNAVAILABLE";help="Spotify's sign-in service is unavailable. Complete Sign in for search & playlists, then reconnect. If it persists, send this error code.";}
+        else if(code.contains("UserNotAuthorized"))help="Spotify has not authorised this player connection. Check the package, displayed SHA-1 and Users/Access in Dashboard; then sign in for search & playlists and reconnect.";
+        else if(code.contains("TimeoutException"))help="Spotify did not respond in time. Open Spotify, play a song briefly, return and reconnect.";
+        event("playerError",obj("code",code,"message",help));
+        error("Player connection failed: "+code+". See Settings for details.");
+    }
     private void disconnect() {
         connectionGeneration++; connecting=false;
         if(subscription!=null) {subscription.cancel();subscription=null;}
@@ -96,11 +140,21 @@ public class MainActivity extends Activity {
         try {getPackageManager().getPackageInfo("com.spotify.music",0);} catch(Exception e){error("Install Spotify and sign in on this phone first.");return;}
         wantRemote=true; connecting=true; final int generation=++connectionGeneration;
         event("connection",obj("status","connecting"));
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if(generation==connectionGeneration && connecting) {
+                disconnect();
+                playerFailure(new TimeoutException("Connection timed out"));
+            }
+        },45000);
         ConnectionParams params=new ConnectionParams.Builder(id).setRedirectUri(REDIRECT).showAuthView(prompt).build();
         SpotifyAppRemote.connect(this, params, new Connector.ConnectionListener(){
             public void onConnected(SpotifyAppRemote appRemote){
-                if(generation!=connectionGeneration || !foreground){SpotifyAppRemote.disconnect(appRemote);return;}
+                if(generation!=connectionGeneration || isDestroyed()){SpotifyAppRemote.disconnect(appRemote);return;}
                 connecting=false; remote=appRemote; event("connection",obj("status","connected"));
+                // A Spotify approval Activity can briefly cover GLASS while connection completes.
+                if(!foreground) new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    if(generation==connectionGeneration && !foreground)disconnect();
+                },10000);
                 subscription=remote.getPlayerApi().subscribeToPlayerState();
                 subscription.setEventCallback(s -> {
                     String old=current==null||current.track==null?"":current.track.uri;
@@ -124,7 +178,7 @@ public class MainActivity extends Activity {
                 });
                 subscription.setErrorCallback(e -> error("Spotify player connection failed. Reconnect in Settings."));
             }
-            public void onFailure(Throwable e){if(generation!=connectionGeneration)return;connecting=false;event("connection",obj("status","disconnected"));error("Could not connect to Spotify. Check Client ID, package name and signing SHA-1 in Spotify Dashboard, then tap Connect.");}
+            public void onFailure(Throwable e){if(generation!=connectionGeneration || isDestroyed())return;connecting=false;event("connection",obj("status","disconnected"));playerFailure(e);}
         });
     }
     private String random() {byte[] b=new byte[32];new SecureRandom().nextBytes(b);return Base64.encodeToString(b,Base64.URL_SAFE|Base64.NO_WRAP|Base64.NO_PADDING);}
@@ -209,6 +263,10 @@ public class MainActivity extends Activity {
             if(!id.matches("[a-fA-F0-9]{32}")){error("Client ID should be 32 hexadecimal characters.");return;}
             if(!id.equals(prefs.getString("clientId",""))){disconnect();prefs.edit().clear().putString("clientId",id).apply();}
             settings();event("notice",obj("message","Client ID saved. You can now connect and sign in."));
+        });}
+        @JavascriptInterface public void copyFingerprint(){runOnUiThread(() -> {
+            ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            if(clipboard!=null){clipboard.setPrimaryClip(ClipData.newPlainText("GLASS signing SHA-1",fingerprint()));event("notice",obj("message","SHA-1 copied."));}
         });}
         @JavascriptInterface public void connect(){runOnUiThread(() -> MainActivity.this.connect(true));}
         @JavascriptInterface public void authorize(){runOnUiThread(() -> MainActivity.this.authorize());}

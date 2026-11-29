@@ -2,6 +2,16 @@
 
 The first Android APK is ready. [Successful build and download artifact](https://github.com/joelop22/Glass-music/actions/runs/46215161840).
 
+## v0.1.1 connection troubleshooting
+
+This version adds a persistent player error code in Settings, the installed APK's actual signing SHA-1 and a **Copy SHA-1** button. It also keeps a pending player connection intact while Spotify displays its approval screen, with a bounded timeout.
+
+If updating from the first APK, the build may have a different debug signing key. If Android rejects an update, save your Client ID, uninstall the old GLASS and install the new APK. Uninstalling clears local favourites and sign-in data.
+
+Register the SHA-1 displayed by **the new installation** under your existing Spotify Dashboard app's Android package entry (`in.joel.glass`). Keep the same Client ID and redirect URI. The older static fingerprint below only applies to v0.1.0.
+
+Sign in for search & playlists, then connect the player. If it still fails, send the error code from GLASS Settings. Do not send a Client Secret or access token.
+
 ## 1. Install
 
 Download the GLASS-Android artifact from that build while signed into GitHub, extract the ZIP and open app-debug.apk on your phone. If Android asks, allow installation for the browser or file manager you used. Spotify must also be installed and signed in with your Premium account.

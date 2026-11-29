@@ -23,8 +23,9 @@ function updateHeart(){const saved=favourites.some(x=>x.uri===playing.uri);$('sa
 window.glassEvent=(type,data)=>{
  if(type==='response'){const p=requests.get(data.id);if(!p)return;clearTimeout(p.timer);requests.delete(data.id);data.error?p.reject(new Error(data.error)):p.resolve(data.data);}
  if(type==='error'||type==='notice')toast(data.message);
- if(type==='settings'){$('client-id').value=data.clientId;authorized=data.authorized==='true';$('auth-status').textContent=authorized?'Catalogue access: signed in':'Catalogue access: not signed in';}
- if(type==='connection'){connected=data.status==='connected';$('connection-status').textContent=connected?'Connected to Spotify':data.status==='connecting'?'Connecting…':'Not connected';$('hero-copy').textContent=connected?'Your music is ready when you are.':'Connect Spotify. Find your next favourite.';$('hero-connect').textContent=connected?'Find a song':'Connect Spotify';$('player-status').textContent=connected?'Connected · Audio handled by Spotify':'Connect in Settings';}
+ if(type==='playerError'){$('connection-diagnostics').hidden=false;$('player-error-code').textContent=data.code;$('player-error-help').textContent=data.message;}
+ if(type==='settings'){$('installed-sha').value=data.fingerprint||'Available inside the Android app';$('installed-package').textContent=data.packageName||'in.joel.glass';$('client-id').value=data.clientId;authorized=data.authorized==='true';$('auth-status').textContent=authorized?'Catalogue access: signed in':'Catalogue access: not signed in';}
+ if(type==='connection'){connected=data.status==='connected';if(connected)$('connection-diagnostics').hidden=true;$('connection-status').textContent=connected?'Connected to Spotify':data.status==='connecting'?'Connecting…':'Not connected';$('hero-copy').textContent=connected?'Your music is ready when you are.':'Connect Spotify. Find your next favourite.';$('hero-connect').textContent=connected?'Find a song':'Connect Spotify';$('player-status').textContent=connected?'Connected · Audio handled by Spotify':'Connect in Settings';}
  if(type==='authorized'){toast('Spotify connected. Search for a song to get started.');page('search');}
  if(type==='player'){if(data.uri!==playing.uri){$('full-art').replaceChildren(document.createTextNode('♪'));const art=document.querySelector('.mini-art');art.replaceWith(picture('','mini-art placeholder'));}playing={...playing,...data,image:data.uri===playing.uri?playing.image:''};lastTick=Date.now();updatePlayer();}
  if(type==='artwork'&&data.uri===playing.uri){playing.image=data.image;$('full-art').replaceChildren(picture(data.image,''));document.querySelector('.mini-art').replaceWith(picture(data.image,'mini-art'));}
@@ -32,6 +33,7 @@ window.glassEvent=(type,data)=>{
 };
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>page(b.dataset.page));
 $('settings-button').onclick=()=>page('settings');$('show-library').onclick=()=>page('library');$('hero-connect').onclick=()=>page(connected?'search':'settings');
+$('copy-sha').onclick=()=>bridge('copyFingerprint');
 $('save-client').onclick=()=>bridge('configure',$('client-id').value.trim());$('connect-button').onclick=()=>bridge('connect');$('authorize-button').onclick=()=>bridge('authorize');$('logout').onclick=()=>bridge('logout');
 $('mini-player').onclick=()=>{$('player').showModal();};$('close-player').onclick=()=>$('player').close();
 $('mini-toggle').onclick=e=>{e.stopPropagation();bridge('command','toggle','');};$('mini-toggle').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();bridge('command','toggle','');}};

@@ -40,6 +40,8 @@ jobs:
           fi
       - name: Validate UI and build
         run: |
+          node --check app/src/main/assets/app.js
+          node --check app/src/main/assets/core.js
           node --test tests/*.test.mjs
           ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
           ./gradlew --no-daemon :app:signingReport > signing-report.txt
