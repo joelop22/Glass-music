@@ -121,7 +121,15 @@ async function allPages(action,payload={},options={}){
  const gathered=[];let offset=0;
  while(offset<=100000){
   if(options.valid&&!options.valid())return gathered;
-  const data=await api(action,{...payload,offset});
+  let data;
+  for(let attempt=0;;attempt++){
+   try{data=await api(action,{...payload,offset});break;}
+   catch(error){
+    if(!error.retryAfterMs||attempt>=3)throw error;
+    const until=Date.now()+Math.min(3600000,error.retryAfterMs);
+    while(Date.now()<until){if(options.valid&&!options.valid())return gathered;if(options.onWait)options.onWait(until-Date.now());await new Promise(resolve=>setTimeout(resolve,Math.min(1000,Math.max(1,until-Date.now()))));}
+   }
+  }
   if(options.valid&&!options.valid())return gathered;
   const raw=data.items||[];gathered.push(...raw);
   if(options.onPage)options.onPage(raw,offset,data,gathered.length);
@@ -157,7 +165,7 @@ async function loadLibrary(){
  if(kind==='bookmarks'){rows($('library-results'),bookmarks.map(x=>({...x,type:'track'})));if(!bookmarks.length)empty($('library-results'),'No device bookmarks. Your Spotify Liked Songs are in the first tab.');libraryBusy=false;return;}
  empty($('library-results'),'Loading your Spotify library…');let first=true;
  try{
-  await allPages(kind==='liked'?'liked':'playlists',{}, {valid,onPage(raw,offset,data,count){
+  await allPages(kind==='liked'?'liked':'playlists',{}, {valid,onWait(ms){status.hidden=false;status.textContent='Spotify rate limit · Retrying in '+Math.ceil(ms/1000)+'s';},onPage(raw,offset,data,count){
    const items=kind==='liked'?raw.filter(x=>x.track).map(x=>{const t=C.trackItem(x.track);liked.set(t.uri,true);return t;}):raw.filter(Boolean).map(p=>C.collectionItem(p));
    rows($('library-results'),items,{menu:kind==='liked'},!first);first=false;libraryOffset=count;loadingStatus(status,count,data.total,kind==='liked'?'songs':'playlists');
   }});
@@ -196,7 +204,7 @@ async function loadCollection(append=false,providedVersion){
  const valid=()=>version===collectionVersion&&view==='collection'&&epoch===accountGeneration;
  collectionOffset=0;collectionItems=[];let first=true;const status=$('collection-loading');status.hidden=true;
  try{
-  await allPages(info.type==='playlist'?'playlistItems':info.type==='artist'?'artistAlbums':'albumTracks',{id:info.id},{valid,onPage(raw,start,data,count){
+  await allPages(info.type==='playlist'?'playlistItems':info.type==='artist'?'artistAlbums':'albumTracks',{id:info.id},{valid,onWait(ms){status.hidden=false;status.textContent='Spotify rate limit · Retrying in '+Math.ceil(ms/1000)+'s';},onPage(raw,start,data,count){
    let items;if(info.type==='playlist')items=C.playlistItems({items:raw},{...info,uri:info.uri},start);
    else if(info.type==='album')items=raw.map((t,i)=>C.trackItem(t,{...info,name:info.title,images:info.image?[{url:info.image}]:[],context:info.uri,position:start+i}));
    else items=raw.map(t=>C.collectionItem(t,'album'));
@@ -250,7 +258,7 @@ async function queue(){const parent=openSheet('Your Spotify queue'),list=node('d
 async function devices(){const parent=openSheet('Where to listen');empty(parent,'Looking for Spotify devices…');try{const data=await api('devices');if(!$('sheet').open)return;parent.replaceChildren();const list=(data.devices||[]);for(const d of list)actionButton(parent,d.name+(d.is_active?' · Playing here':''),'speaker',async()=>{try{await api('transfer',{device:d.id,play:!player.paused});player.device=d.name;updatePlayer();closeSheet();toast('Playback moved to '+d.name+'.');}catch(e){toast(e.message);}});if(!list.length)empty(parent,'Open Spotify on a device, then check again.');}catch(e){empty(parent,e.message);}}
 async function recentList(){const parent=openSheet('Recently played'),list=node('div','rows');parent.append(list);rows(list,recentCache,{menu:false,onClick:item=>{closeSheet();playTrack(item);}});if(!recentCache.length)empty(list,'Your Spotify listening history will appear here when available.');}
 window.glassEvent=(type,data)=>{
- if(type==='response'){const p=requests.get(data.id);if(!p)return;clearTimeout(p.timer);requests.delete(data.id);data.error?p.reject(new Error(data.error)):p.resolve(data.data);return;}
+ if(type==='response'){const p=requests.get(data.id);if(!p)return;clearTimeout(p.timer);requests.delete(data.id);if(data.error){const error=new Error(data.error);if(Number.isFinite(data.retryAfterMs)&&data.retryAfterMs>0)error.retryAfterMs=data.retryAfterMs;p.reject(error);}else p.resolve(data.data);return;}
  if(type==='error'||type==='notice')toast(data.message);
  if(type==='playerError'){$('connection-diagnostics').hidden=false;$('player-error-code').textContent=data.code;$('player-error-help').textContent=data.message;}
  if(type==='settings'){

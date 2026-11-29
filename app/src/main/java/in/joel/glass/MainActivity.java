@@ -132,7 +132,8 @@ public class MainActivity extends Activity {
         super.onConfigurationChanged(configuration);environment();
     }
     private void applyRotation(){
-        int mode="portrait".equals(DisplaySettings.rotation(this))?android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT:android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER;
+        // Portrait preference changes the player layout; other pages and StandBy can still rotate.
+        int mode=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER;
         if(getRequestedOrientation()!=mode)setRequestedOrientation(mode);
     }
     private void environment(){
@@ -341,7 +342,7 @@ public class MainActivity extends Activity {
         } finally {c.disconnect();}
     }
     private Object spotify(SpotifyRequests.Request request)throws Exception {
-        if(System.currentTimeMillis()<retryAfter)throw new IOException("Spotify rate limit is active. Please wait a moment before retrying.");
+        if(System.currentTimeMillis()<retryAfter)throw new IOException("Spotify rate limit is active. Waiting before retrying.");
         try{return http("https://api.spotify.com/v1"+request.path,request.method,request.body,token(),"application/json");}
         catch(SpotifyHttpError e){
             if(e.status!=401)throw e;
@@ -401,7 +402,11 @@ public class MainActivity extends Activity {
                     if(epoch!=accountEpoch.get())return;
                     JSONObject response=new JSONObject().put("id",id).put("data",data);event("response",response);
                 }catch(Exception e){
-                    if(epoch==accountEpoch.get())event("response",obj("id",id,"error",e instanceof IOException||e instanceof IllegalArgumentException?e.getMessage():"Could not process this Spotify request. Reload and try again."));
+                    if(epoch==accountEpoch.get()){
+                        JSONObject failure=obj("id",id,"error",e instanceof IOException||e instanceof IllegalArgumentException?e.getMessage():"Could not process this Spotify request. Reload and try again.");
+                        try{failure.put("retryAfterMs",Math.max(0,retryAfter-System.currentTimeMillis()));}catch(JSONException ignored){}
+                        event("response",failure);
+                    }
                 }
             });
         }

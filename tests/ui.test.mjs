@@ -13,7 +13,7 @@ async function screen(overrides={}){
  const calls=[];
  w.GlassNative={
   ready(){w.glassEvent('settings',{clientId:'a'.repeat(32),authorized:'true',syncEnabled:'true',mediaAccess:'false',packageName:'in.joel.glass',fingerprint:'TEST'});w.glassEvent('resume',{});},
-  library(id,action,payload){const p=JSON.parse(payload);calls.push({action,p});Promise.resolve().then(()=>overrides[action]?overrides[action](p,w):w.GlassDemo.request(action,p)).then(data=>w.glassEvent('response',{id,data}),e=>w.glassEvent('response',{id,error:e.message}));},
+  library(id,action,payload){const p=JSON.parse(payload);calls.push({action,p});Promise.resolve().then(()=>overrides[action]?overrides[action](p,w):w.GlassDemo.request(action,p)).then(data=>w.glassEvent('response',{id,data}),e=>w.glassEvent('response',{id,error:e.message,retryAfterMs:e.retryAfterMs||0}));},
   command(action,value){calls.push({action:'command',command:action,value});},
   pinWidget(kind){calls.push({action:'pinWidget',kind});},
   displayOptions(payload){calls.push({action:'displayOptions',p:JSON.parse(payload)});},standbyWindow(enabled){calls.push({action:'standbyWindow',enabled});},standbyDim(){},screenSaverSettings(){},configure(){},connect(){},authorize(){},logout(){},copyFingerprint(){},systemMediaSettings(){}
@@ -128,4 +128,14 @@ test('StandBy enters only with enabled charging conditions and exits when unplug
 });
 test('profile shows Spotify recent history without inventing listening-hour totals',async()=>{
  const s=await screen();try{s.$('settings-button').click();assert.equal(s.$('profile').hidden,false);assert.equal(s.$('profile-name').textContent,'Joel');assert.match(s.$('profile-recent').textContent,/Blue Hour/);assert.match(s.$('profile').textContent,/does not share its official listening-time/);}finally{s.close();}
+});
+
+test('automatic playlist loading waits for Spotify rate limits and resumes the same page',async()=>{
+ let limited=true;
+ const s=await screen({playlistItems:(p,w)=>{if(p.offset>0&&limited){limited=false;const error=new Error('Spotify busy');error.retryAfterMs=30;throw error;}return {items:[{item:w.GlassDemo.tracks[p.offset?1:0]}],total:2,next:p.offset===0?'more':null};}});
+ try{
+  s.$('home-playlists').querySelector('.card').click();await wait(250);
+  assert.deepEqual(s.calls.filter(x=>x.action==='playlistItems').map(x=>x.p.offset),[0,1,1]);
+  assert.equal(s.$('collection-results').querySelectorAll('.row').length,2);assert.equal(s.$('collection-loading').hidden,true);
+ }finally{s.close();}
 });
