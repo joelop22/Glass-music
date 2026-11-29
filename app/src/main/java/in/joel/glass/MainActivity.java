@@ -12,6 +12,7 @@ import android.webkit.*;
 import com.spotify.android.appremote.api.*;
 import com.spotify.protocol.client.Subscription;
 import com.spotify.protocol.types.PlayerState;
+import com.spotify.protocol.types.Repeat;
 import org.json.*;
 import java.io.*;
 import java.net.*;
@@ -106,7 +107,7 @@ public class MainActivity extends Activity {
                     current=s; JSONObject data=new JSONObject();
                     try {
                         data.put("paused",s.isPaused).put("position",s.playbackPosition);
-                        data.put("shuffle",s.playbackOptions.isShuffling).put("repeat",s.playbackOptions.repeatMode);
+                        data.put("shuffle",s.playbackOptions.isShuffling).put("repeat",s.playbackOptions.repeatMode == Repeat.ONE ? 2 : s.playbackOptions.repeatMode == Repeat.ALL ? 1 : 0);
                         if(s.track!=null) {
                             data.put("title",s.track.name).put("artist",s.track.artist.name).put("uri",s.track.uri).put("duration",s.track.duration);
                             if(!old.equals(s.track.uri)) {
@@ -226,7 +227,7 @@ public class MainActivity extends Activity {
                     case "previous":remote.getPlayerApi().skipPrevious().setErrorCallback(e -> error("Could not go back."));break;
                     case "seek":if(current!=null&&current.track!=null)remote.getPlayerApi().seekTo(Math.max(0,Math.min(Long.parseLong(value),current.track.duration))).setErrorCallback(e -> error("Seeking unavailable."));break;
                     case "shuffle":remote.getPlayerApi().setShuffle(Boolean.parseBoolean(value)).setErrorCallback(e -> error("Shuffle unavailable."));break;
-                    case "repeat":remote.getPlayerApi().setRepeat(Integer.parseInt(value)).setErrorCallback(e -> error("Repeat unavailable."));break;
+                    case "repeat":remote.getPlayerApi().setRepeat("2".equals(value) ? Repeat.ONE : "1".equals(value) ? Repeat.ALL : Repeat.OFF).setErrorCallback(e -> error("Repeat unavailable."));break;
                 }
             }catch(Exception e){error("Playback command failed. Reconnect and try again.");}
         });}
