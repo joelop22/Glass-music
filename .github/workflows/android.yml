@@ -37,6 +37,11 @@ jobs:
           npm test
           python3 -m unittest discover -s tests -p '*_test.py'
           ./gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease :app:lintRelease
+      - name: Show Android check failures
+        if: failure()
+        run: |
+          report=app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
+          if [ -f "$report" ]; then cat "$report"; fi
       - name: Upload validation build (not an installable update)
         uses: actions/upload-artifact@v4
         with:

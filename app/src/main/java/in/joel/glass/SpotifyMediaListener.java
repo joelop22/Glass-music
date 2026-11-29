@@ -44,7 +44,7 @@ public final class SpotifyMediaListener extends NotificationListenerService {
         if(metadata==null)return;
         try {
             String uri=metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_URI);
-            if(uri==null)uri=metadata.getString("android.media.metadata.MEDIA_ID");
+            if(uri==null)uri=metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
             if(uri==null||!uri.matches("spotify:track:[A-Za-z0-9]{22}"))uri="";
             String title=metadata.getString(MediaMetadata.METADATA_KEY_TITLE),artist=metadata.getString(MediaMetadata.METADATA_KEY_ARTIST);
             JSONObject data=new JSONObject().put("title",title==null?"Spotify":title).put("artist",artist==null?"":artist).put("uri",uri).put("duration",metadata.getLong(MediaMetadata.METADATA_KEY_DURATION)).put("active",true).put("paused",state==null||state.getState()!=PlaybackState.STATE_PLAYING).put("position",state==null?0:state.getPosition());
