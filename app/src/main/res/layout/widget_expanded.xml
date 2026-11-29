@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/widget_glass">
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+<ImageView android:id="@+id/widget_art" android:layout_width="76dp" android:layout_height="76dp" android:scaleType="centerCrop" android:contentDescription="@string/artwork"/>
+<LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="14dp" android:paddingEnd="0dp">
+<TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#B9E5D6" android:textSize="11sp" android:maxLines="1"/>
+<TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#F1F6F5" android:textSize="18sp" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/widget_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#C7D7D4" android:textSize="13sp" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>
+</LinearLayout>
+<ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="10dp" android:progressTint="#B9E5D6" android:progressBackgroundTint="#55708B86"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical">
+<Chronometer android:id="@+id/widget_elapsed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#C7D7D4" android:textSize="12sp"/>
+<TextView android:id="@+id/widget_progress_text" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textColor="#C7D7D4" android:textSize="12sp"/>
+<ImageButton android:id="@+id/widget_previous" android:layout_width="44dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_previous" android:contentDescription="@string/previous_song"/>
+<ImageButton android:id="@+id/widget_toggle" android:layout_width="48dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_play" android:contentDescription="@string/play_pause"/>
+<ImageButton android:id="@+id/widget_next" android:layout_width="44dp" android:layout_height="48dp" android:background="@android:color/transparent" android:src="@drawable/ic_next" android:contentDescription="@string/next_song"/>
+<TextView android:id="@+id/widget_library" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center" android:text="@string/library" android:textColor="#B9E5D6" android:textSize="11sp"/>
+</LinearLayout>
+</LinearLayout>

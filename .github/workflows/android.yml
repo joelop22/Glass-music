@@ -1,12 +1,13 @@
-name: Build Android APK
+name: Validate Android upgrade
 on:
   push:
-    branches: [main]
+    branches: [main, upgrade/glass-v02]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,41 +15,72 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-      - name: Prepare build wrapper
-        run: chmod +x gradlew
-      - name: Download official Spotify SDK
+      - name: Prepare dependencies
         run: |
-          mkdir -p app/libs
-          curl --fail --location --retry 3 'https://github.com/spotify/android-sdk/releases/download/v0.8.0-appremote_v2.1.0-auth/spotify-app-remote-release-0.8.0.aar' -o app/libs/spotify-app-remote-release-0.8.0.aar
-          echo 'b5a6dd880eaf01f63a871cba9ef7af77c341f8a94ffc8fdf2e9021f9a9d4c198  app/libs/spotify-app-remote-release-0.8.0.aar' | sha256sum --check
-      - name: Restore private debug signing key
-        env:
-          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
-        run: |
-          mkdir -p ~/.android
-          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > ~/.android/debug.keystore
-          else
-            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
-          fi
-      - name: Validate UI and build
+          chmod +x gradlew
+          bash scripts/prepare-sdk.sh
+          npm ci --ignore-scripts
+      - name: Test and compile unsigned upgrade
         run: |
           node --check app/src/main/assets/app.js
           node --check app/src/main/assets/core.js
-          node --test tests/*.test.mjs
-          ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
-          ./gradlew --no-daemon :app:signingReport > signing-report.txt
-      - uses: actions/upload-artifact@v4
+          node --check app/src/main/assets/icons.js
+          node --check app/src/main/assets/demo.js
+          npm test
+          python3 -m unittest discover -s tests -p '*_test.py'
+          ./gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease :app:lintRelease
+      - name: Show Android check failures
+        if: failure()
+        run: |
+          report=app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
+          if [ -f "$report" ]; then cat "$report"; fi
+      - name: Upload validation build (not an installable update)
+        uses: actions/upload-artifact@v4
         with:
-          name: GLASS-Android
+          name: GLASS-v0.2-unsigned-validation
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            signing-report.txt
+            app/build/outputs/apk/release/*unsigned.apk
+            app/build/reports/lint-results-release.html
+            app/build/reports/tests/testReleaseUnitTest/
           retention-days: 14
+      - name: Verify original update signing key
+        id: signing
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo '### In-place installation blocked' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Source, unit tests and unsigned APK validated. The original v0.1.1 private signing key is not configured. No replacement key has been generated and no installable update has been published.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          umask 077
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/glass-original.keystore"
+          keytool -exportcert -alias androiddebugkey -keystore "$RUNNER_TEMP/glass-original.keystore" -storepass android -file "$RUNNER_TEMP/glass-original.der"
+          python3 scripts/verify-signing.py "$RUNNER_TEMP/glass-original.der"
+          echo 'available=true' >> "$GITHUB_OUTPUT"
+      - name: Build update with original key only
+        if: steps.signing.outputs.available == 'true'
+        env:
+          GLASS_UPDATE_KEYSTORE: ${{ runner.temp }}/glass-original.keystore
+        run: |
+          ./gradlew --no-daemon :app:assembleRelease
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+      - name: Upload verified in-place update
+        if: steps.signing.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLASS-v0.2-in-place-update
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/glass-original.keystore" "$RUNNER_TEMP/glass-original.der"

@@ -1,92 +1,61 @@
-# GLASS
+# GLASS Music
 
-A personal Android listening companion with a dark frosted-glass interface. Spotify plays the music on your phone; GLASS supplies the controls and browsing interface. No hosting subscription, audio proxy or Client Secret.
+Personal Android Spotify companion with a dark glass interface, Spotify library sync and home-screen widgets.
 
-**Status: installable prototype.** The Android APK build, Android lint checks and all four music-data tests passed on GitHub Actions. Live Spotify authorisation, screen rendering and playback still need testing on your phone. See [PHONE-SETUP.md](PHONE-SETUP.md) for installation and the exact signing fingerprint for the first APK. This is not a promise of feature parity with Spotify.
+**v0.2 status:** upgrade source prepared. In-place installation is blocked because the v0.1.1 private signing key was not retained by the original workflow. See [UPGRADE.md](UPGRADE.md) for the exact blocker, current feature scope and installation boundary. The installed app remains unchanged.
 
-## Included
+## What it does
 
-- Home, catalogue track search (10 results per request), your Spotify playlists with pagination, and Now Playing.
-- Play/pause, previous/next, seek, shuffle and repeat through the official installed Spotify app.
-- Local favourites stored in the app's WebView storage. These do not change your Spotify liked songs.
-- Official Spotify link playback, artwork and current track updates.
-- OAuth Authorization Code + PKCE for search and playlists. Credentials are entered only on Spotify's sign-in page.
-- OAuth state verification, short-lived PKCE state, refresh handling and Android Keystore encrypted tokens. No tokens are exposed to the UI.
-- A bundled interface with no remote scripts, fonts, analytics, ad SDK or application server.
-- GitHub Actions APK build and signing fingerprint report.
+Browse your Spotify collection, search songs/albums/artists, control playback inside GLASS, save/unsave tracks, manage playlists, view queue and choose Spotify devices. Spotify remains the audio engine and owner of the system media session.
 
-## Build with GitHub
+Two native glass-style home-screen widgets control the real Spotify session with optional notification access. Lock-screen controls and Origin Island use Spotify/OriginOS support; a separate GLASS-branded Island is not implemented.
 
-1. Put this project's contents at the root of a **private** repository with default branch `main`. Include `.github/workflows/android.yml` and preserve the executable flag on `gradlew`.
-2. Open Actions → Build Android APK. A push to `main` builds automatically; `workflow_dispatch` also supports manual runs.
-3. When the build passes, download the `GLASS-Android` artifact. Extract it and install `app-debug.apk` on your Android phone. Android may ask you to allow installation from your browser or file manager.
-4. Keep `signing-report.txt` for the Spotify setup below. The SHA-1 under the `debug` variant is the one to register.
+## Build and tests
 
-### Stable signing for updates
-
-Without the optional `DEBUG_KEYSTORE_BASE64` Actions secret, each fresh runner creates a different debug key. The first APK can be installed and its SHA-1 registered, but a subsequent build requires a new Spotify fingerprint and cannot update the old installation in place. Uninstalling loses local favourites.
-
-Before regular use, create a private debug keystore **locally**, then save its Base64 encoding as the repository Actions secret `DEBUG_KEYSTORE_BASE64`. Never commit or publish the keystore. Use Android's standard debug credentials (`android`/`android`, alias `androiddebugkey`) for this prototype. On Windows PowerShell:
-
-```powershell
-keytool -genkeypair -keystore glass-debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\glass-debug.keystore")) | Set-Clipboard
-```
-
-Paste the clipboard directly into GitHub's Actions secret form; do not send it in chat. Use the same secret for subsequent builds. This is a development APK, not production release signing.
-
-## One-time Spotify setup
-
-You need Spotify installed and logged into your Premium account.
-
-1. At https://developer.spotify.com/dashboard create an application for this personal prototype. Select **Android** and **Web API**.
-2. Add the exact redirect URI `glassmusic://callback`.
-3. In the Android settings add package `in.joel.glass` and the debug SHA-1 from `signing-report.txt` for the APK you installed.
-4. Copy the **Client ID**, a public 32-character identifier. Never copy the Client Secret into this app.
-5. Open GLASS → top-right profile button → Settings. Paste and save the Client ID.
-6. Tap **Connect player** and approve Spotify's App Remote connection.
-7. Tap **Sign in for search & playlists**. Authorise your Spotify account in the browser. It should return to GLASS.
-8. Search a song and tap it. Spotify handles the audio, including background playback and lock-screen controls. GLASS disconnects its remote UI when backgrounded and reconnects when resumed after connecting in the same session.
-
-If the Dashboard uses a user allowlist, add your Spotify account. Account, territory, endpoint, playlist ownership and development-mode restrictions still apply. GLASS cannot make unavailable Spotify content playable.
-
-If you receive a 403, verify account access and scopes; some Spotify-owned or third-party playlist contents are restricted in development mode. If the player connection fails, recheck package and signing fingerprint. Search and playback are separate connections, so both setup buttons are needed.
-
-## Build locally
-
-Requirements: JDK 17, Android SDK platform 35 and build tools, Node 20+ for tests. Set `ANDROID_HOME` or `sdk.dir` in an ignored `local.properties` file.
+Requirements: JDK 17, Android SDK platform/build-tools 35, Node 24 and Python 3.
 
 ```sh
 bash scripts/prepare-sdk.sh
-node --test tests/*.test.mjs
-./gradlew :app:assembleDebug :app:lintDebug
-./gradlew :app:signingReport
+npm ci --ignore-scripts
+npm test
+python3 -m unittest discover -s tests -p '*_test.py'
+./gradlew :app:testReleaseUnitTest :app:assembleRelease :app:lintRelease
 ```
 
-On Windows use `gradlew.bat`; the SDK AAR can be downloaded manually from the official release link in `scripts/prepare-sdk.sh` into `app/libs/`.
+The release APK is intentionally **unsigned** unless `GLASS_UPDATE_KEYSTORE` identifies the recovered original keystore. CI verifies that key against the existing certificate before enabling a signed build. CI never generates replacement signing keys.
 
-To inspect the UI separately:
+An unsigned validation APK cannot update the installed app. No reinstall or replacement installation is authorised for this work.
+
+## Spotify connection
+
+- Package: `in.joel.glass`
+- Redirect: `glassmusic://callback`
+- Client ID: entered in the app, never a Client Secret.
+- Current sign-in data uses the existing Android Keystore encryption and private preferences.
+- The account will need one-time consent for library and playlist write scopes when v0.2 can be installed.
+- Library writes use current URI-based `/me/library` endpoints; playlist contents use `/playlists/{id}/items`.
+- New playlists default to private. Public playlist creation requires explicit selection in the form.
+- Spotify account, quota and playlist ownership restrictions remain applicable.
+
+The older [PHONE-SETUP.md](PHONE-SETUP.md) describes the v0.1 prototypes; do not use its static v0.1.0 fingerprint for v0.1.1.
+
+## UI development
 
 ```sh
-python -m http.server 4173 --directory app/src/main/assets
+python3 -m http.server 4173 --directory app/src/main/assets
 ```
 
-Open http://localhost:4173 on that computer. This is an honest design preview: it has no fake songs or simulated streaming. The Android bridge provides Spotify functionality only inside the APK.
+Open `http://localhost:4173/?demo=1` for an explicitly labelled design preview with illustrative, isolated music data. The installed app never enables demo mode and never treats illustrative data as account content. There are no remote scripts, fonts, ads or analytics.
 
-## Limits and permissions
+## Important boundaries
 
-Spotify's policy restricts apps that mimic or replace its core experience without prior written permission. This is a personal companion prototype; Premium alone does not waive platform rules. Review the applicable policy before expanding this into a replacement client or distributing it.
+The official Spotify Android SDK controls the installed Spotify app; it does not supply a separate native streaming engine. Spotify controls its listening history and minute calculations. GLASS does not generate listening metrics or guarantee Wrapped totals.
 
-- No extraction of Spotify downloads or audio, no offline music storage and no bypass of Spotify permissions.
-- No claim to reproduce Spotify recommendations, lyrics, downloads or its complete library UI.
-- Spotify must remain installed and available. No separate GLASS background audio service is needed.
-- Only internet permission is requested; no storage or notification-listener access.
-- Artwork and music metadata come from Spotify. Local favourites remain until removed, app data is cleared, or the app is uninstalled. Disconnect clears encrypted OAuth credentials but retains local favourites. Disconnecting locally does not revoke the app at Spotify; revoke separately from Spotify account app settings if needed.
-- Third-party Spotify SDK and Gradle wrapper remain subject to their respective licenses; the AAR is fetched from Spotify's official release and SHA-256 verified during builds.
+Spotify's developer policy limits apps that replace its core experience. GLASS is a personal companion providing custom controls and widgets; additional catalogue features remain subject to developer permissions and policy. Check the official documentation before expanding or distributing it.
 
-## References
+Official references:
 
-- https://developer.spotify.com/documentation/android/tutorials/getting-started
-- https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow
-- https://developer.spotify.com/documentation/web-api/references/changes/february-2026
+- https://developer.spotify.com/documentation/android
+- https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide
 - https://developer.spotify.com/policy
+- https://developer.android.com/studio/publish/app-signing
