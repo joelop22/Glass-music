@@ -2,21 +2,23 @@
 
 This branch implements the next GLASS release. It keeps Android package `in.joel.glass`, WebView origin `https://glass.local`, encrypted preference names and Android Keystore alias unchanged. Version code increases from 2 to 20. Existing local favourites are preserved as Device bookmarks; hearts in the new player save to Spotify.
 
-## Installation is blocked by the missing original signing key
+## One-time reinstall approved for v0.2
 
-The v0.1.1 workflow generated a temporary debug keystore because `DEBUG_KEYSTORE_BASE64` was empty. The original artifact contains the APK and its public signing report, but no keystore. A SHA-1 or an installed APK cannot be used in place of the private key to sign an update.
+The original v0.1.1 private signing key was not retained by the old workflow. It cannot be recovered from an APK or its SHA-1. On 29 November 2026 the user approved one reinstall after this limitation was explained.
 
-The installed v0.1.1 certificate is:
+A permanent RSA 3072-bit release key has now been generated, and a private backup containing the keystore, password and public certificate has been saved for the owner. No private signing material is in this repository. The public release certificate is pinned in `signing/release.sha1`:
 
 ```text
-AD:9E:21:3C:28:80:B1:7B:5E:34:5F:1E:FA:35:F6:1E:F5:A4:99:3B
+F2:6C:07:B7:B1:BC:30:79:81:C9:9F:B8:F4:D8:78:E6:3C:F0:ED:98
 ```
 
-The workflow validates source, tests and an **unsigned** release APK. This is a compilation artifact, not an installable update. It no longer creates a new signing key.
+The v0.2 APK was compiled and tested by CI at source commit `89a875b2dbfe1d6c732609ecebdbb58e70fe45f9`, then signed locally using this permanent key. The Android build-tools 35 apksigner verified APK v2/v3 signatures; zipalign verification passed. Package is `in.joel.glass`, version 0.2.0/code 20, minimum Android 8. The subsequent changes in this commit affect signing/release tooling and documentation only, not the application payload.
 
-Only if the original `androiddebugkey` keystore is recovered can it be configured securely as repository Actions secret `DEBUG_KEYSTORE_BASE64`. Do not commit it or paste its contents into chat. CI exports its public certificate and requires an exact match with `signing/installed-v0.1.1.sha1` before signing any update. A missing key skips publication; a mismatched key fails the gate. The final signed APK is also verified before upload.
+The first installation with the new key requires removing v0.1.1. Local bookmarks, settings and sign-in will be removed; Spotify's account library remains in Spotify. No removal or installation has been performed remotely. Future updates must keep this key, package and increasing version code. Never generate a new key per build.
 
-No APK installation, removal, data clearing, app replacement or package-name change has been performed on the user's phone. No new signing key has been generated for this branch. Do not merge or describe the unsigned artifact as an installable in-place update.
+Follow [INSTALL.md](INSTALL.md) for the signed installer and Spotify setup. The old certificate is retained in `signing/installed-v0.1.1.sha1` for historical reference only.
+
+CI now uploads validation reports only, never an unsigned APK. Automatic signed publication requires the owner to configure repository Actions secrets `GLASS_RELEASE_KEYSTORE_BASE64` and `GLASS_RELEASE_PASSWORD` from the private backup. These secrets have **not** been configured automatically. Without them CI passes validation but publishes no installer. On pull requests it never loads the key. The signing script rejects any certificate that differs from `signing/release.sha1`.
 
 ## Implemented
 
@@ -31,9 +33,9 @@ No APK installation, removal, data clearing, app replacement or package-name cha
 - Spotify retains the system media session for lock-screen controls and any existing Origin Island support. No duplicate GLASS media session is created. A separately branded Origin Island integration is not implemented and remains firmware-dependent.
 - Account tokens stay encrypted with the existing Android Keystore key; no tokens are passed to JavaScript. Logout/client changes invalidate in-flight account responses and token saves.
 
-## One-time permission upgrade (after a compatible APK can be installed)
+## Spotify and widget setup
 
-Keep the existing Client ID and Android registration. In GLASS Settings, choose Enable Spotify sync to consent to the added library/playlist/playback scopes. This does not require a new developer app or fingerprint when the original signing key is used.
+Register the permanent release SHA-1 above with package `in.joel.glass` under the existing Spotify developer app. Keep redirect `glassmusic://callback` and the existing Client ID. After installing, save the Client ID, connect the player, and enable Spotify sync to grant the library and playlist scopes.
 
 Pin compact/expanded widgets from GLASS's widget page or your launcher. Optional media access is needed for live widget controls when the app is closed. Lock-screen and Origin Island appearance remains controlled by Spotify and OriginOS.
 
