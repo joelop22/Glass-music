@@ -27,7 +27,7 @@ test('home and library render real response data without erasing legacy bookmark
   assert.match(s.$('home-playlists').textContent,/Malayalam favourites/);
   s.w.localStorage.setItem('glass.favourites','[{"uri":"spotify:track:1234567890123456789012","title":"Old favourite"}]');
   s.w.document.querySelector('nav [data-page="library"]').click();await wait(200);
-  assert.match(s.$('library-results').textContent,/Blue Hour/);
+  assert.match(s.$('library-results').textContent,/Malayalam favourites/);
   assert.match(s.w.localStorage.getItem('glass.favourites'),/Old favourite/);
  }finally{s.close();}
 });
@@ -62,7 +62,7 @@ test('playlist creation defaults to private and blocks duplicate submits',async(
  }finally{s.close();}
 });
 test('widgets call native pinning and do not create a second media player',async()=>{
- const s=await screen();try{s.$('pin-compact').click();s.$('pin-expanded').click();assert.deepEqual(s.calls.filter(x=>x.action==='pinWidget').map(x=>x.kind),['compact','expanded']);assert.match(s.$('widgets').textContent,/Spotify’s real playback session/);assert.equal(s.$('enable-media-access'),null);assert.match(s.$('widgets').textContent,/do not monitor playback in the background/);}finally{s.close();}
+ const s=await screen();try{s.$('pin-compact').click();s.$('pin-expanded').click();assert.deepEqual(s.calls.filter(x=>x.action==='pinWidget').map(x=>x.kind),['compact','expanded']);assert.match(s.$('widgets').textContent,/Spotify’s real playback session/);assert.equal(s.$('enable-media-access'),null);assert.match(s.$('widgets').textContent,/do not continuously monitor playback in the background/);}finally{s.close();}
 });
 test('remote metadata is rendered as text and insecure artwork is rejected',async()=>{
  const s=await screen();try{s.w.glassEvent('player',{uri:s.w.GlassDemo.tracks[0].uri,title:'<img src=x onerror=alert(1)>',artist:'<script>bad</script>',image:'javascript:alert(1)'});assert.equal(s.$('track-title').querySelector('img'),null);assert.match(s.$('track-title').textContent,/<img/);assert.ok(!s.$('full-art').querySelector('img')?.src.startsWith('javascript:'));}finally{s.close();}
@@ -81,7 +81,7 @@ test('back closes sheets and player before returning to home',async()=>{
 
 test('playing a recent song preserves its URI rather than choosing playlist position zero',async()=>{
  const s=await screen();try{
-  s.$('home-recent').querySelectorAll('button')[1].click();await wait(30);
+  s.$('home-recent').querySelectorAll('.row-play')[1].click();await wait(30);
   const request=s.calls.findLast(c=>c.action==='playContext');
   assert.equal(request.p.uri,s.w.GlassDemo.tracks[1].uri);assert.equal(request.p.position,undefined);
  }finally{s.close();}
@@ -137,5 +137,24 @@ test('automatic playlist loading waits for Spotify rate limits and resumes the s
   s.$('home-playlists').querySelector('.card').click();await wait(250);
   assert.deepEqual(s.calls.filter(x=>x.action==='playlistItems').map(x=>x.p.offset),[0,1,1]);
   assert.equal(s.$('collection-results').querySelectorAll('.row').length,2);assert.equal(s.$('collection-loading').hidden,true);
+ }finally{s.close();}
+});
+
+test('late Web API polling cannot reverse the live SDK playback state',async()=>{
+ let resolveCurrent;const s=await screen({current:()=>new Promise(resolve=>{resolveCurrent=resolve;})});try{
+  s.w.glassEvent('connection',{status:'connected'});
+  s.w.glassEvent('player',{title:'Live song',artist:'Live artist',uri:s.w.GlassDemo.tracks[1].uri,paused:false,position:42000,duration:200000});
+  resolveCurrent({item:s.w.GlassDemo.tracks[0],is_playing:false,progress_ms:100,device:{name:'I2404'}});await wait(40);
+  assert.equal(s.$('track-title').textContent,'Live song');assert.match(s.$('toggle').getAttribute('aria-label'),/Pause/i);assert.equal(s.$('output-label').textContent,'This phone');
+ }finally{s.close();}
+});
+test('compact header follows navigation and liked songs load every page',async()=>{
+ const s=await screen({liked:(p,w)=>({items:[{track:w.GlassDemo.tracks[p.offset?1:0]}],total:2,next:p.offset===0?'more':null})});try{
+  assert.equal(s.$('settings-button').hidden,false);assert.equal(s.$('header-title').hidden,true);
+  s.w.document.querySelector('nav [data-page="library"]').click();await wait(60);
+  assert.equal(s.$('settings-button').hidden,true);assert.equal(s.$('create-playlist').hidden,false);assert.equal(s.$('header-title').textContent,'Your library');
+  s.w.document.querySelector('#library-filters [data-kind="liked"]').click();await wait(100);
+  assert.equal(s.$('collection-title').textContent,'Liked Songs');assert.equal(s.$('collection-results').querySelectorAll('.row').length,2);assert.equal(s.$('header-back').hidden,false);
+  assert.deepEqual(s.calls.filter(c=>c.action==='liked').map(c=>c.p.offset),[0,1]);
  }finally{s.close();}
 });

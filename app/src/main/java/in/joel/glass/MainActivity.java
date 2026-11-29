@@ -91,10 +91,22 @@ public class MainActivity extends Activity {
                 pending.clear(); settings(); event("resume",obj("status","ready")); handleOpenIntent(getIntent());
             }
         });
-        setContentView(web);
+        // Size the renderer inside system bars instead of padding its viewport.
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
+        android.widget.FrameLayout safeRoot=new android.widget.FrameLayout(this);
+        safeRoot.setBackgroundColor(0xff050b14);
+        safeRoot.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        setContentView(safeRoot);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(safeRoot,(view,insets)->{
+            int types=androidx.core.view.WindowInsetsCompat.Type.systemBars()|androidx.core.view.WindowInsetsCompat.Type.displayCutout();
+            androidx.core.graphics.Insets safe=insets.getInsetsIgnoringVisibility(types);
+            int breathing=(int)(4*getResources().getDisplayMetrics().density+.5f);
+            view.setPadding(safe.left,safe.top+breathing,safe.right,safe.bottom);
+            return new androidx.core.view.WindowInsetsCompat.Builder(insets).setInsets(types,androidx.core.graphics.Insets.NONE).setInsetsIgnoringVisibility(types,androidx.core.graphics.Insets.NONE).build();
+        });
+        androidx.core.view.ViewCompat.requestApplyInsets(safeRoot);
         applyRotation();
         if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBack);
-        web.setOnApplyWindowInsetsListener((v, insets) -> { v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom()); return insets.consumeSystemWindowInsets(); });
         web.loadUrl("https://glass.local/");
         callback(getIntent());
     }
@@ -190,7 +202,7 @@ public class MainActivity extends Activity {
     private void disconnect() {
         connectionGeneration++; connecting=false;
         if(subscription!=null) {subscription.cancel();subscription=null;}
-        if(remote!=null) {SpotifyAppRemote.disconnect(remote);remote=null;}
+        if(remote!=null) {PlayerConnection.clear(remote);SpotifyAppRemote.disconnect(remote);remote=null;}
         current=null; event("connection",obj("status","disconnected"));
     }
     private void connect(boolean prompt) {
@@ -210,7 +222,7 @@ public class MainActivity extends Activity {
         SpotifyAppRemote.connect(this, params, new Connector.ConnectionListener(){
             public void onConnected(SpotifyAppRemote appRemote){
                 if(generation!=connectionGeneration || isDestroyed()){SpotifyAppRemote.disconnect(appRemote);return;}
-                connecting=false; remote=appRemote; event("connection",obj("status","connected"));
+                connecting=false; remote=appRemote;PlayerConnection.remember(appRemote); event("connection",obj("status","connected"));
                 // A Spotify approval Activity can briefly cover GLASS while connection completes.
                 if(!foreground) new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     if(generation==connectionGeneration && !foreground)disconnect();

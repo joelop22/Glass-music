@@ -63,7 +63,7 @@ public final class GlassDreamService extends DreamService {
         try{SpotifyAppRemote.connect(this,new ConnectionParams.Builder(id).setRedirectUri("glassmusic://callback").showAuthView(false).build(),new Connector.ConnectionListener(){
             public void onConnected(SpotifyAppRemote connection){
                 if(!active||attempt!=generation||!musicAllowed()){SpotifyAppRemote.disconnect(connection);return;}
-                connecting=false;remote=connection;subscription=remote.getPlayerApi().subscribeToPlayerState();
+                connecting=false;remote=connection;PlayerConnection.remember(connection);subscription=remote.getPlayerApi().subscribeToPlayerState();
                 subscription.setEventCallback(s->{
                     if(!active||attempt!=generation||!musicAllowed()||s.track==null)return;
                     try{
@@ -88,7 +88,7 @@ public final class GlassDreamService extends DreamService {
             default:break;
         }}catch(Exception ignored){disconnect();}
     }
-    private void disconnect(){generation++;connecting=false;if(subscription!=null){subscription.cancel();subscription=null;}if(remote!=null){SpotifyAppRemote.disconnect(remote);remote=null;}retryAt=SystemClock.elapsedRealtime()+30000;}
+    private void disconnect(){generation++;connecting=false;if(subscription!=null){subscription.cancel();subscription=null;}if(remote!=null){PlayerConnection.clear(remote);SpotifyAppRemote.disconnect(remote);remote=null;}retryAt=SystemClock.elapsedRealtime()+30000;}
     @Override public void onConfigurationChanged(android.content.res.Configuration configuration){super.onConfigurationChanged(configuration);if(getWindow()!=null){createContent();setDim(dimmed);}}
     @Override public void onDreamingStopped(){stop();super.onDreamingStopped();}
     @Override public void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}

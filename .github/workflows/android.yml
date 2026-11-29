@@ -1,7 +1,7 @@
 name: Validate and sign Android release
 on:
   push:
-    branches: [main, upgrade/glass-v02, upgrade/glass-v03]
+    branches: [main, upgrade/glass-v02, upgrade/glass-v03, fix/reference-ui-v031]
   pull_request:
   workflow_dispatch:
 permissions:

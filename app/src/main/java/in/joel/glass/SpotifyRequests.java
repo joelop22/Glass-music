@@ -24,6 +24,7 @@ public final class SpotifyRequests {
         switch(action){
             case "profile":return get("/me");
             case "liked":return get("/me/tracks?limit=20&offset="+offset(p));
+            case "albums":return get("/me/albums?limit=20&offset="+offset(p));
             case "playlists":return get("/me/playlists?limit=20&offset="+offset(p));
             case "playlist":return get("/playlists/"+id(p.getString("id")));
             case "playlistItems":return get("/playlists/"+id(p.getString("id"))+"/items?limit=20&offset="+offset(p));
