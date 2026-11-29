@@ -30,22 +30,26 @@ final class WidgetPlayback {
             remote=PlayerConnection.available();if(remote!=null){send();return;}
             owned=true;
             try{SpotifyAppRemote.connect(context,new ConnectionParams.Builder(client).setRedirectUri("glassmusic://callback").showAuthView(false).build(),new Connector.ConnectionListener(){
-                public void onConnected(SpotifyAppRemote connection){if(done.get()){SpotifyAppRemote.disconnect(connection);return;}remote=connection;send();}
+                public void onConnected(SpotifyAppRemote connection){new Handler(Looper.getMainLooper()).post(()->{if(done.get()){SpotifyAppRemote.disconnect(connection);return;}remote=connection;send();});}
                 public void onFailure(Throwable error){fail(error);}
             });}catch(Exception error){fail(error);}
         }
         void send(){
             if(Looper.myLooper()!=Looper.getMainLooper()){handler.post(this::send);return;}
             if(done.get())return;if(!authorised()){fail(null);return;}
-            try{remote.getPlayerApi().getPlayerState().setResultCallback(state->{
-                if(done.get())return;if(!authorised()){fail(null);return;}
+            try{remote.getPlayerApi().getPlayerState().setResultCallback(this::execute).setErrorCallback(this::fail);}catch(Exception error){fail(error);}
+        }
+        void execute(PlayerState state){
+            if(Looper.myLooper()!=Looper.getMainLooper()){handler.post(()->execute(state));return;}
+            if(done.get())return;if(state==null||!authorised()){fail(null);return;}
+            try{
                 switch(action){
                     case "previous":remote.getPlayerApi().skipPrevious().setResultCallback(value->sent()).setErrorCallback(this::fail);break;
                     case "next":remote.getPlayerApi().skipNext().setResultCallback(value->sent()).setErrorCallback(this::fail);break;
                     case "toggle":if(state.isPaused)remote.getPlayerApi().resume().setResultCallback(value->sent()).setErrorCallback(this::fail);else remote.getPlayerApi().pause().setResultCallback(value->sent()).setErrorCallback(this::fail);break;
                     default:fail(null);
                 }
-            }).setErrorCallback(this::fail);}catch(Exception error){fail(error);}
+            }catch(Exception error){fail(error);}
         }
         void sent(){if(Looper.myLooper()!=Looper.getMainLooper()){handler.post(this::sent);return;}if(done.get())return;accepted=true;handler.postDelayed(this::refresh,350);}
         void refresh(){

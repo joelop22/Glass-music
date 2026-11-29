@@ -2,13 +2,13 @@
 
 Personal Android Spotify companion with a dark glass interface, Spotify library sync and home-screen widgets.
 
-**v0.3 status:** dark UI, accent controls, automatic collection loading, profile, responsive player and charging StandBy implementation. See [V03.md](V03.md). Signed delivery and phone verification are separate checks.
+**v0.3.1:** compact dark Liquid Glass layouts, safe-area header alignment, portrait/landscape player and minimal widgets with Spotify transport buttons. Accent controls, automatic collection loading, profile and charging StandBy are retained. See [V03.md](V03.md). Physical phone verification remains separate from build and browser checks.
 
 ## What it does
 
 Browse your Spotify collection, search songs/albums/artists, control playback inside GLASS, save/unsave tracks, manage playlists, view queue and choose Spotify devices. Spotify remains the audio engine and owner of the system media session.
 
-Two native glass-style home-screen widgets show the last connected playback snapshot and open the GLASS player for controls. They do not monitor notifications or live background playback. Lock-screen controls and Origin Island use Spotify/OriginOS support; a separate GLASS-branded Island is not implemented.
+Two native glass-style home-screen widgets provide previous, play/pause and next through Spotify App Remote. Connect the player in GLASS once to authorise it. A button tap reuses a visible connection or opens a short, non-interactive connection, queries fresh playback state and refreshes the widget. Artwork opens GLASS. Widgets do not monitor notifications or continuously track background playback; external changes appear on the next GLASS connection or widget command. If Spotify refuses background connection, the widget asks you to reconnect in GLASS. Lock-screen controls and Origin Island use Spotify/OriginOS support; a separate GLASS-branded Island is not implemented.
 
 ## Build and tests
 
