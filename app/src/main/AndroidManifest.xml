@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <permission android:name="in.joel.glass.permission.INTERNAL" android:protectionLevel="signature"/>
+    <uses-permission android:name="in.joel.glass.permission.INTERNAL"/>
     <queries><package android:name="com.spotify.music" /></queries>
     <application android:theme="@style/AppTheme" android:label="GLASS" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@drawable/icon">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
@@ -11,5 +13,16 @@
                 <data android:scheme="glassmusic" android:host="callback"/>
             </intent-filter>
         </activity>
+        <service android:name=".SpotifyMediaListener" android:label="GLASS widget controls" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+        </service>
+        <receiver android:name=".GlassWidget" android:label="GLASS Compact" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_compact_info"/>
+        </receiver>
+        <receiver android:name=".GlassWidget$Expanded" android:label="GLASS Expanded" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_expanded_info"/>
+        </receiver>
     </application>
 </manifest>

@@ -18,3 +18,8 @@ test('handles unavailable and renamed playlist items',()=>{
 test('formats duration safely',()=>{
  assert.equal(formatTime(185000),'3:05');assert.equal(formatTime(-1),'0:00');assert.equal(formatTime(undefined),'0:00');
 });
+test('unavailable playlist entries retain absolute song positions',()=>{
+ const t={type:'track',uri:'spotify:track:1234567890123456789012',name:'Song',artists:[]};
+ const items=playlistItems({items:[{item:null},{item:t}]},{uri:'spotify:playlist:1234567890123456789012'},20);
+ assert.equal(items[0].position,21);assert.equal(items[0].context,'spotify:playlist:1234567890123456789012');
+});
