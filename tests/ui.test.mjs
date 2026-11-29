@@ -67,3 +67,14 @@ test('widgets call native pinning and do not create a second media player',async
 test('remote metadata is rendered as text and insecure artwork is rejected',async()=>{
  const s=await screen();try{s.w.glassEvent('player',{uri:s.w.GlassDemo.tracks[0].uri,title:'<img src=x onerror=alert(1)>',artist:'<script>bad</script>',image:'javascript:alert(1)'});assert.equal(s.$('track-title').querySelector('img'),null);assert.match(s.$('track-title').textContent,/<img/);assert.ok(!s.$('full-art').querySelector('img')?.src.startsWith('javascript:'));}finally{s.close();}
 });
+
+test('back closes sheets and player before returning to home',async()=>{
+ const s=await screen();try{
+  s.$('mini-player').click();assert.equal(s.$('player').open,true);
+  s.$('player-menu').click();assert.equal(s.$('sheet').open,true);
+  assert.equal(s.w.glassBack(),true);assert.equal(s.$('sheet').open,false);assert.equal(s.$('player').open,true);
+  assert.equal(s.w.glassBack(),true);assert.equal(s.$('player').open,false);
+  s.w.document.querySelector('nav [data-page="search"]').click();assert.equal(s.w.glassBack(),true);assert.equal(s.$('home').hidden,false);
+  assert.equal(s.w.glassBack(),false);
+ }finally{s.close();}
+});

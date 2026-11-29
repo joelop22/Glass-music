@@ -39,7 +39,7 @@ Pin compact/expanded widgets from GLASS's widget page or your launcher. Optional
 
 ## Validation
 
-Local/CI checks include JavaScript parsing, 12 Node core/UI tests, two signing-gate tests, seven native request tests, Android release compilation and Android lint. UI tests use isolated mock responses; they never change a real Spotify account.
+Local/CI checks include JavaScript parsing, 13 Node core/UI tests, two signing-gate tests, seven native request tests, Android release compilation and Android lint. UI tests use isolated mock responses; they never change a real Spotify account.
 
 Physical iQOO Z10x verification is still required for widget placement, permission revocation/regrant, Bluetooth, audio interruptions, background lifetime, lock screen, reconnect and Origin Island rendering. Live Spotify write permissions and development-mode restrictions must also be verified on the account after installing a correctly signed update.
 

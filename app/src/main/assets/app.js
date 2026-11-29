@@ -48,7 +48,7 @@ function rows(target,items,options={},append=false){if(!append)target.replaceChi
 function cards(target,items){target.replaceChildren();if(!items.length){empty(target,authorized?'Your music will appear here after you listen or save a playlist.':'Connect Spotify to bring your music here.');return;}items.forEach(item=>{const button=node('button','card');button.append(cover(item.image,'card-cover'),node('strong','',item.title),node('small','',item.artist));button.onclick=()=>selectItem(item);target.append(button);});}
 function shortcut(item){const b=node('button','shortcut');b.append(cover(item.image,'shortcut-art'),node('strong','',item.title));b.onclick=()=>item.type==='liked'?(page('library'),setLibraryKind('liked')):selectItem(item);return b;}
 function renderHome(){
- $('connect-card').hidden=authorized;$('shortcuts').replaceChildren();
+ $('connect-card').hidden=authorized&&syncEnabled;$('home-connect').textContent=authorized?'Enable Spotify sync':'Connect Spotify';$('connect-card').querySelector('h2').textContent=authorized?'Bring your library into sync.':'Make yourself at home.';$('connect-card').querySelector('p').textContent=authorized?'Enable Spotify likes, playlist editing and queue controls.':'Bring your Spotify music into a calmer space.';$('shortcuts').replaceChildren();
  if(authorized){const items=[{type:'liked',title:'Liked Songs',image:''},...playlistsCache.slice(0,5)];items.forEach(item=>$('shortcuts').append(shortcut(item)));}
  cards($('home-playlists'),homeFilter==='music'?C.dedupe(recentCache.map(t=>t.albumUri?{type:'album',id:t.albumId,uri:t.albumUri,title:t.albumTitle,artist:t.artist,image:t.image}:null).filter(Boolean)):playlistsCache.slice(0,8));
  cards($('home-recent'),recentCache.slice(0,10));
@@ -210,12 +210,13 @@ window.glassEvent=(type,data)=>{
   for(const p of requests.values()){clearTimeout(p.timer);p.reject(new Error('Spotify account disconnected.'));}requests.clear();page('settings');toast('Spotify account disconnected. Device bookmarks stay on this phone.');
  }
 };
+window.glassBack=()=>{if($('sheet').open){closeSheet();return true;}if($('player').open){$('player').close();return true;}if(view!=='home'){page('home');return true;}return false;};
 function command(action,value=''){
  if(preview){if(action==='toggle')player.paused=!player.paused;if(action==='shuffle')player.shuffle=value==='true';if(action==='repeat')player.repeat=Number(value);if(action==='next'||action==='previous'){const items=GlassDemo.tracks;const i=items.findIndex(t=>t.uri===player.uri),next=items[(Math.max(0,i)+(action==='next'?1:items.length-1))%items.length];player={...player,...C.trackItem(next),position:0};}updatePlayer();return;}
  bridge('command',action,value);
 }
 hydrateIcons();greeting();
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>page(b.dataset.page));$('brand-home').onclick=()=>page('home');$('settings-button').onclick=()=>page('settings');$('open-widgets').onclick=()=>page('widgets');$('home-connect').onclick=()=>page('settings');$('home-refresh').onclick=()=>refreshHome(true);$('view-recent').onclick=recentList;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>page(b.dataset.page));$('brand-home').onclick=()=>page('home');$('settings-button').onclick=()=>page('settings');$('open-widgets').onclick=()=>page('widgets');$('home-connect').onclick=()=>authorized?bridge('authorize'):page('settings');$('home-refresh').onclick=()=>refreshHome(true);$('view-recent').onclick=recentList;
 document.querySelectorAll('#home-filters button').forEach(b=>b.onclick=()=>{homeFilter=b.dataset.filter;document.querySelectorAll('#home-filters button').forEach(x=>x.classList.toggle('active',x===b));renderHome();});
 document.querySelectorAll('#library-filters button').forEach(b=>b.onclick=()=>setLibraryKind(b.dataset.kind));$('library-more').onclick=()=>{if(!libraryBusy)loadLibrary(true);};$('create-playlist').onclick=()=>playlistForm();
 $('search-form').onsubmit=e=>{e.preventDefault();search();};$('search-more').onclick=()=>search(true);document.querySelectorAll('#search-filters button').forEach(b=>b.onclick=()=>{searchType=b.dataset.type;document.querySelectorAll('#search-filters button').forEach(x=>x.classList.toggle('active',x===b));if($('query').value.trim())search();});

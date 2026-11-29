@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+        if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBack);
         web.setOnApplyWindowInsetsListener((v, insets) -> { v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom()); return insets.consumeSystemWindowInsets(); });
         web.loadUrl("https://glass.local/");
         callback(getIntent());
@@ -87,8 +88,7 @@ public class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart(); foreground=true;
         IntentFilter filter=new IntentFilter(MediaState.ACTION);
-        if(Build.VERSION.SDK_INT>=33)registerReceiver(mediaReceiver,filter,MediaState.PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(mediaReceiver,filter,MediaState.PERMISSION,null);
+        androidx.core.content.ContextCompat.registerReceiver(this,mediaReceiver,filter,MediaState.PERMISSION,null,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         settings(); if(ready)event("resume",obj("status","ready"));
         if(wantRemote)connect(false);
     }
@@ -96,6 +96,10 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() { disconnect(); worker.shutdownNow(); web.removeJavascriptInterface("GlassNative"); web.destroy(); super.onDestroy(); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); callback(intent); if(ready)handleOpenIntent(intent); }
 
+    @Override @SuppressWarnings("deprecation") public void onBackPressed(){handleBack();}
+    private void handleBack(){
+        web.evaluateJavascript("window.glassBack ? window.glassBack() : false",handled -> {if(!"true".equals(handled))finish();});
+    }
     private void handleOpenIntent(Intent intent){
         if(intent==null)return;
         String target=intent.getStringExtra("glass.screen");
