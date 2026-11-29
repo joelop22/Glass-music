@@ -8,3 +8,6 @@ app/libs/*.aar
 .env*
 node_modules/
 __pycache__/
+
+# Local visual validation output; CI publishes it separately.
+ui-review/
