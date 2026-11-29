@@ -14,18 +14,19 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
  const layoutFailures=[];function check(value,message){if(!value)layoutFailures.push(message);}
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  async function screenshot(name){
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await page.screenshot({path:path.join(output,name+'.png')});
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);check(!overflow,'Horizontal page overflow: '+name);
   if(!name.includes('player')&&!name.includes('standby')){
-   const bounds=await page.locator('.page:not([hidden]) .rows .row').evaluateAll(rows=>rows.map(row=>{const r=row.getBoundingClientRect();return {left:r.left,right:r.right};}));
-   check(bounds.every(r=>r.left>=17&&r.right<=393-17),'Song cards must stay inside standard margins: '+name);
+   const bounds=await page.locator('.page:not([hidden]) .rows .row').evaluateAll(rows=>rows.map(row=>{const r=row.getBoundingClientRect();return {left:r.left,right:r.right,viewport:innerWidth};}));
+   check(bounds.every(r=>r.left>=17&&r.right<=r.viewport-17),'Song cards must stay inside standard margins: '+name);
   }
  }
  try{
   await page.goto('http://127.0.0.1:'+server.address().port+'/?demo=1');await page.locator('#home-playlists .card').first().waitFor();
   await screenshot('01-home');
   const home=await page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width,height:r.height};};return {header:rect('.topbar'),tile:rect('.shortcut'),card:rect('.card-cover'),mini:rect('.mini'),nav:rect('nav')};});
-  check(home.header.top>=12&&home.header.height<=48,'Compact native-inset header');check(home.tile.height<=58,'Compact shortcut tiles');check(home.card.width<125,'Three standard sized cards');check(home.mini.height<=62&&home.nav.height<=55,'Compact player and navigation');
+  check(home.header.top>=12&&home.header.height<=48,'Compact header geometry');check(home.tile.height<=58,'Compact shortcut tiles');check(home.card.width<125,'Three standard sized cards');check(home.mini.height<=62&&home.nav.height<=55,'Compact player and navigation');
   await page.click('nav [data-page="search"]');await screenshot('02-search');
   await page.click('nav [data-page="library"]');await page.locator('#library-results .row').first().waitFor();await screenshot('03-library');
   await page.click('#library-filters [data-kind="liked"]');await page.locator('#collection-results .row').first().waitFor();await screenshot('04-liked');await page.click('nav [data-page="library"]');await page.locator('#library-results .row').nth(1).waitFor();
@@ -36,16 +37,20 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
   await page.click('#reset-accent');await page.click('#open-widgets');await screenshot('09-widgets');
   await page.click('#mini-player');await screenshot('10-player-portrait');
   const portrait=await page.evaluate(()=>{const art=document.querySelector('.full-art').getBoundingClientRect(),utility=document.querySelector('.player-utility').getBoundingClientRect();return {art:art.width,utilityBottom:utility.bottom,height:innerHeight,controls:document.querySelector('.controls').getBoundingClientRect().height};});check(portrait.art<=300&&portrait.art>=240,'Reference player artwork sizing');check(portrait.utilityBottom<=portrait.height,'Visible portrait utility strip');check(await page.locator('.player-utility button').count()===3,'Three utility actions');
-  await page.click('#open-queue');await page.locator('#sheet-body .row').first().waitFor();await screenshot('11-queue');await page.click('#close-sheet');
+  await page.click('#open-queue');await page.locator('#sheet-body .rows .row').first().waitFor();await screenshot('11-queue');await page.click('#close-sheet');
   await page.click('#output-device');await page.locator('#sheet-body .sheet-action').first().waitFor();await screenshot('12-devices');await page.click('#close-sheet');await page.click('#close-player');
   await page.click('nav [data-page="library"]');await page.click('#create-playlist');await screenshot('13-create-playlist');await page.click('#close-sheet');
   await page.setViewportSize({width:873,height:393});await page.click('#mini-player');await screenshot('14-player-landscape');
   check(await page.evaluate(()=>document.querySelector('.player-utility').getBoundingClientRect().bottom<=innerHeight),'Landscape utility strip fits');await page.click('#close-player');
   await page.click('nav [data-page="home"]');await page.click('#settings-button');await page.click('#open-settings');await page.click('#preview-standby');await screenshot('15-standby');
   await page.click('#close-standby');await page.setViewportSize({width:360,height:780});await page.click('nav [data-page="home"]');await screenshot('16-small-phone');
+  await page.setViewportSize({width:393,height:873});await page.click('nav [data-page="library"]');await page.click('#library-filters [data-kind="albums"]');await page.locator('#library-results .row').first().waitFor();await screenshot('17-saved-albums');
+  await page.click('#library-results .row-play >> nth=0');await page.locator('#collection-results .row').first().waitFor();await screenshot('18-album');
+  await page.click('nav [data-page="search"]');await page.click('#search-filters [data-type="artist"]');await page.fill('#query','Aster');await page.click('#search-form [type=submit]');await page.locator('#search-results .row').first().waitFor();await screenshot('19-artist-search');
+  await page.click('#search-results .row-play >> nth=0');await page.locator('#collection-results .card').first().waitFor();await screenshot('20-artist');
   assert.deepEqual(errors,[],'Browser runtime errors');
-  fs.writeFileSync(path.join(output,'checks.json'),JSON.stringify({screens:16,viewports:['393x873','873x393','360x780'],runtimeErrors:errors,layoutFailures,horizontalOverflow:false,rowMargins:'at least 20 CSS pixels',liveSpotify:false},null,2));
+  fs.writeFileSync(path.join(output,'checks.json'),JSON.stringify({screens:20,viewports:['393x873','873x393','360x780'],runtimeErrors:errors,layoutFailures,horizontalOverflow:layoutFailures.some(message=>message.startsWith('Horizontal')),rowMargins:'18–20 CSS pixels',liveSpotify:false},null,2));
   assert.deepEqual(layoutFailures,[],'Layout geometry');
-  console.log('Browser UI checks passed: 16 views, portrait/landscape, margins, accent update and no runtime errors.');
+  console.log('Browser UI checks passed: 20 views, portrait/landscape, margins, accent update and no runtime errors.');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

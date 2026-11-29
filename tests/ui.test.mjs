@@ -158,3 +158,13 @@ test('compact header follows navigation and liked songs load every page',async()
   assert.deepEqual(s.calls.filter(c=>c.action==='liked').map(c=>c.p.offset),[0,1]);
  }finally{s.close();}
 });
+
+test('artist play controls send the artist URI and keep albums as a compact card rail',async()=>{
+ const s=await screen();try{
+  s.w.document.querySelector('nav [data-page="search"]').click();s.w.document.querySelector('#search-filters [data-type="artist"]').click();
+  s.$('query').value='Aster';s.$('search-form').dispatchEvent(new s.w.Event('submit',{cancelable:true}));await wait(180);
+  s.$('search-results').querySelector('.row-play').click();await wait(180);
+  assert.equal(s.$('collection-results').className,'cards');assert.ok(s.$('collection-results').querySelectorAll('.card').length>0);
+  s.$('collection-play').click();assert.equal(s.calls.findLast(c=>c.action==='command').value,'spotify:artist:'+s.w.GlassDemo.tracks[0].id);
+ }finally{s.close();}
+});
