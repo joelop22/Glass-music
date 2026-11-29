@@ -4,7 +4,7 @@
     <uses-permission android:name="in.joel.glass.permission.INTERNAL"/>
     <queries><package android:name="com.spotify.music" /></queries>
     <application android:theme="@style/AppTheme" android:label="GLASS" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:icon="@drawable/icon">
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
@@ -13,6 +13,10 @@
                 <data android:scheme="glassmusic" android:host="callback"/>
             </intent-filter>
         </activity>
+        <service android:name=".GlassDreamService" android:label="GLASS StandBy" android:exported="true" android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter><action android:name="android.service.dreams.DreamService"/></intent-filter>
+            <meta-data android:name="android.service.dream" android:resource="@xml/glass_dream"/>
+        </service>
         <receiver android:name=".GlassWidget" android:label="GLASS Compact" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_compact_info"/>

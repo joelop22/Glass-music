@@ -39,7 +39,8 @@ public final class SpotifyRequests {
             case "like":case "unlike":
                 return new Request(action.equals("like")?"PUT":"DELETE","/me/library?uris="+enc(track(p.getString("uri"))),null);
             case "createPlaylist":
-                b=new JSONObject().put("name",name(p)).put("public",p.optBoolean("public",false)).put("description","Created with GLASS");
+                String description=p.optString("description","Created with GLASS").trim();if(description.length()>300)throw new IllegalArgumentException("Use a description up to 300 characters.");
+                b=new JSONObject().put("name",name(p)).put("public",p.optBoolean("public",false)).put("description",description);
                 return new Request("POST","/me/playlists",b);
             case "renamePlaylist":return new Request("PUT","/playlists/"+id(p.getString("id")),new JSONObject().put("name",name(p)));
             case "addItem":

@@ -2,7 +2,7 @@
 
 Personal Android Spotify companion with a dark glass interface, Spotify library sync and home-screen widgets.
 
-**v0.2.1 status:** removes notification-listener access after Play Protect blocked installation of v0.2.0. Player/library features remain; widgets now show saved playback snapshots and open the in-app player. Uses the same permanent release signing key. See [INSTALL.md](INSTALL.md).
+**v0.3 status:** dark UI, accent controls, automatic collection loading, profile, responsive player and charging StandBy implementation. See [V03.md](V03.md). Signed delivery and phone verification are separate checks.
 
 ## What it does
 

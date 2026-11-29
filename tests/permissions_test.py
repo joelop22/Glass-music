@@ -9,4 +9,8 @@ class PermissionTests(unittest.TestCase):
         names=[v for node in root.iter() for k,v in node.attrib.items() if k.endswith('name') or k.endswith('permission')]
         for name in names:
             self.assertNotIn(name,('android.permission.READ_SMS','android.permission.RECEIVE_SMS','android.permission.BIND_NOTIFICATION_LISTENER_SERVICE','android.permission.BIND_ACCESSIBILITY_SERVICE','android.permission.MEDIA_CONTENT_CONTROL','android.service.notification.NotificationListenerService','android.accessibilityservice.AccessibilityService'))
-        self.assertEqual(root.findall('.//service'),[])
+        services=root.findall('.//service')
+        self.assertEqual(len(services),1)
+        android='{http://schemas.android.com/apk/res/android}'
+        self.assertEqual(services[0].get(android+'name'),'.GlassDreamService')
+        self.assertEqual(services[0].get(android+'permission'),'android.permission.BIND_DREAM_SERVICE')
