@@ -89,7 +89,7 @@ public final class GlassDreamService extends DreamService {
         }}catch(Exception ignored){disconnect();}
     }
     private void disconnect(){generation++;connecting=false;if(subscription!=null){subscription.cancel();subscription=null;}if(remote!=null){SpotifyAppRemote.disconnect(remote);remote=null;}retryAt=SystemClock.elapsedRealtime()+30000;}
-    @Override public void onConfigurationChanged(android.content.res.Configuration configuration){super.onConfigurationChanged(configuration);createContent();setDim(dimmed);}
+    @Override public void onConfigurationChanged(android.content.res.Configuration configuration){super.onConfigurationChanged(configuration);if(getWindow()!=null){createContent();setDim(dimmed);}}
     @Override public void onDreamingStopped(){stop();super.onDreamingStopped();}
     @Override public void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}
     private void stop(){active=false;handler.removeCallbacksAndMessages(null);disconnect();if(registered){unregisterReceiver(power);unregisterReceiver(media);registered=false;}}

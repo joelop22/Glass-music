@@ -17,7 +17,7 @@ final class DisplaySettings {
     static JSONObject read(Context c){
         JSONObject out=new JSONObject();
         try{
-            out.put("hue",hue(c)).put("rotation",rotation(c));
+            out.put("configured",prefs(c).getBoolean("configured",false)).put("hue",hue(c)).put("rotation",rotation(c));
             out.put("reduceEffects",flag(c,"reduceEffects",false));
             out.put("standbyEnabled",flag(c,"standbyEnabled",false));
             out.put("nightDimming",flag(c,"nightDimming",true));
@@ -47,6 +47,6 @@ final class DisplaySettings {
                 edit.putBoolean(name,(Boolean)raw);
             }
         }
-        edit.apply();
+        edit.putBoolean("configured",true).apply();
     }
 }

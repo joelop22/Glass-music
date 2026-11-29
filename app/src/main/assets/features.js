@@ -64,7 +64,7 @@
  const previousEvent=window.glassEvent;
  window.glassEvent=(type,data)=>{
   previousEvent(type,data);
-  if(type==='preferences')apply(data);
+  if(type==='preferences'){if(data.configured===false)apply(preferences,true);else apply(data);}
   if(type==='environment'){
    if(!data.charging||!data.landscape||data.charging!==environment.charging||data.landscape!==environment.landscape)dismissed=false;
    environment={...environment,...data};
