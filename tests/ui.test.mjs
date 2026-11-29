@@ -78,3 +78,11 @@ test('back closes sheets and player before returning to home',async()=>{
   assert.equal(s.w.glassBack(),false);
  }finally{s.close();}
 });
+
+test('playing a recent song preserves its URI rather than choosing playlist position zero',async()=>{
+ const s=await screen();try{
+  s.$('home-recent').querySelectorAll('button')[1].click();await wait(30);
+  const request=s.calls.findLast(c=>c.action==='playContext');
+  assert.equal(request.p.uri,s.w.GlassDemo.tracks[1].uri);assert.equal(request.p.position,undefined);
+ }finally{s.close();}
+});

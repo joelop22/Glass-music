@@ -17,8 +17,8 @@ final class MediaState {
     static synchronized void publish(Context c,JSONObject data){
         try {
             JSONObject copy=new JSONObject(data.toString());copy.put("observedAt",SystemClock.elapsedRealtime());
-            String old=read(c).optString("uri","");
-            if(!old.equals(copy.optString("uri","")))new File(c.getFilesDir(),"widget-cover.jpg").delete();
+            JSONObject old=read(c);
+            if(!old.optString("uri","").equals(copy.optString("uri","")) || !old.optString("title","").equals(copy.optString("title","")))new File(c.getFilesDir(),"widget-cover.jpg").delete();
             c.getSharedPreferences("glass.media",0).edit().putString("state",copy.toString()).apply();
             notifyChange(c);
         }catch(Exception ignored){}

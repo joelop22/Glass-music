@@ -47,7 +47,7 @@ public final class SpotifyRequests {
                 return new Request("POST",path,new JSONObject().put("uris",new JSONArray().put(track(p.getString("uri")))));
             case "removeItem":
                 path="/playlists/"+id(p.getString("id"))+"/items";
-                b=new JSONObject().put("items",new JSONArray().put(new JSONObject().put("uri",track(p.getString("uri"))).put("positions",new JSONArray().put(position(p,"position"))))).put("snapshot_id",snapshot(p));
+                b=new JSONObject().put("items",new JSONArray().put(new JSONObject().put("uri",track(p.getString("uri"))))).put("snapshot_id",snapshot(p));
                 return new Request("DELETE",path,b);
             case "moveItem":
                 int from=position(p,"from"),to=position(p,"to");
@@ -62,7 +62,8 @@ public final class SpotifyRequests {
             case "current":return get("/me/player");
             case "playContext":
                 uri=p.getString("context");if(!uri.matches("spotify:(playlist|album):[A-Za-z0-9]{22}"))throw new IllegalArgumentException("Select an album or playlist.");
-                b=new JSONObject().put("context_uri",uri).put("offset",new JSONObject().put("position",position(p,"position")));
+                JSONObject offset=p.has("uri")?new JSONObject().put("uri",track(p.getString("uri"))):new JSONObject().put("position",position(p,"position"));
+                b=new JSONObject().put("context_uri",uri).put("offset",offset);
                 return new Request("PUT","/me/player/play",b);
             default:throw new IllegalArgumentException("Unsupported Spotify operation.");
         }

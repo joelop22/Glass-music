@@ -13,10 +13,11 @@ public class SpotifyRequestsTest {
         SpotifyRequests.Request r=SpotifyRequests.build("createPlaylist",new JSONObject().put("name","My music"));
         assertEquals("POST",r.method);assertEquals("/me/playlists",r.path);assertFalse(new JSONObject(r.body).getBoolean("public"));
     }
-    @Test public void deletionTargetsOneDuplicateOccurrenceAndSnapshot()throws Exception {
+    @Test public void deletionUsesDocumentedUriAndSnapshot()throws Exception {
         JSONObject p=new JSONObject().put("id",ID).put("uri",URI).put("position",7).put("snapshot","version123");
         JSONObject b=new JSONObject(SpotifyRequests.build("removeItem",p).body);
-        assertEquals(7,b.getJSONArray("items").getJSONObject(0).getJSONArray("positions").getInt(0));
+        assertEquals(URI,b.getJSONArray("items").getJSONObject(0).getString("uri"));
+        assertFalse(b.getJSONArray("items").getJSONObject(0).has("positions"));
         assertEquals("version123",b.getString("snapshot_id"));
         p.remove("snapshot");
         try{SpotifyRequests.build("removeItem",p);fail("Missing snapshot accepted");}catch(JSONException expected){}
@@ -34,6 +35,10 @@ public class SpotifyRequestsTest {
         for(String uri:new String[]{"spotify:local:x","https://evil.test", "spotify:playlist:"+ID}){
             try{SpotifyRequests.build("like",new JSONObject().put("uri",uri));fail();}catch(IllegalArgumentException expected){}
         }
+    }
+    @Test public void recentPlaybackUsesTheSelectedSongWhenPositionIsUnknown()throws Exception {
+        JSONObject b=new JSONObject(SpotifyRequests.build("playContext",new JSONObject().put("context","spotify:playlist:"+ID).put("uri",URI)).body);
+        assertEquals(URI,b.getJSONObject("offset").getString("uri"));assertFalse(b.getJSONObject("offset").has("position"));
     }
     @Test public void playlistPlaybackPreservesContext()throws Exception {
         JSONObject b=new JSONObject(SpotifyRequests.build("playContext",new JSONObject().put("context","spotify:playlist:"+ID).put("position",8)).body);

@@ -21,7 +21,7 @@ No APK installation, removal, data clearing, app replacement or package-name cha
 ## Implemented
 
 - A rebuilt dark glass interface with Home, Search, Library, collection pages, Now Playing, queue, devices, playlist sheets, and widget settings.
-- Real Spotify-backed like/unlike, saved tracks, create private/public playlist, rename, add track, remove a specific duplicate occurrence, and reorder tracks with snapshot IDs.
+- Real Spotify-backed like/unlike, saved tracks, create private/public playlist, rename, add track, remove a song after confirming that Spotify may remove all its occurrences in that playlist, and reorder tracks with snapshot IDs.
 - Search for songs, albums and artists, paginated album/playlist contents, recent Spotify playback and playlist-context playback.
 - Existing account data and local bookmarks preserved. No automatic transfer of local bookmarks into Spotify; the user can save them using song options.
 - API writes are only initiated by explicit in-app actions. The UI confirms only server-confirmed success. Failed likes stay unsaved; duplicate create submissions are blocked. Errors do not trigger blind retries of playlist creation.
@@ -39,7 +39,7 @@ Pin compact/expanded widgets from GLASS's widget page or your launcher. Optional
 
 ## Validation
 
-Local/CI checks include JavaScript parsing, 13 Node core/UI tests, two signing-gate tests, seven native request tests, Android release compilation and Android lint. UI tests use isolated mock responses; they never change a real Spotify account.
+Local/CI checks include JavaScript parsing, 14 Node core/UI tests, two signing-gate tests, eight native request tests, Android release compilation and Android lint. UI tests use isolated mock responses; they never change a real Spotify account.
 
 Physical iQOO Z10x verification is still required for widget placement, permission revocation/regrant, Bluetooth, audio interruptions, background lifetime, lock screen, reconnect and Origin Island rendering. Live Spotify write permissions and development-mode restrictions must also be verified on the account after installing a correctly signed update.
 

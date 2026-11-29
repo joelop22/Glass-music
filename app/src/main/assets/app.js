@@ -73,8 +73,8 @@ async function selectItem(item){
 function showPlayer(){if(!$('player').open)$('player').showModal();updatePlayer();}
 async function playTrack(item){
  if(preview){player={...player,...item,paused:false,position:0};connected=true;lastUri='';updatePlayer();showPlayer();return;}
- if(item.context?.match(/^spotify:(album|playlist):/) && Number.isInteger(item.position)){
-  try{await api('playContext',{context:item.context,position:item.position});showPlayer();refreshCurrent();}catch(e){toast(e.message);}return;
+ if(item.context?.match(/^spotify:(album|playlist):/)){
+  try{await api('playContext',{context:item.context,...(Number.isInteger(item.position)?{position:item.position}:{uri:item.uri})});showPlayer();refreshCurrent();}catch(e){toast(e.message);}return;
  }
  if(bridge('command','play',item.uri))showPlayer();
 }
@@ -160,7 +160,7 @@ async function songMenu(item,manage=false){
   actionButton(parent,'Remove from this playlist','remove',()=>confirmRemove(item),true);
  }
 }
-function confirmRemove(item){const parent=openSheet('Remove this song?');parent.append(node('p','sheet-info','Remove “'+item.title+'” from “'+collection.title+'”? It will stay in any other playlists.'));actionButton(parent,'Remove song','remove',()=>playlistMutation('removeItem',item),true);actionButton(parent,'Keep song','close',closeSheet);}
+function confirmRemove(item){const parent=openSheet('Remove this song?');parent.append(node('p','sheet-info','Remove “'+item.title+'” from “'+collection.title+'”? Spotify may remove every copy of this song from this playlist. It stays in other playlists.'));actionButton(parent,'Remove song','remove',()=>playlistMutation('removeItem',item),true);actionButton(parent,'Keep song','close',closeSheet);}
 async function playlistMutation(action,item,to){
  const info={...collection};closeSheet();
  try{await api(action,action==='removeItem'?{id:info.id,uri:item.uri,position:item.position,snapshot:info.snapshot}:{id:info.id,from:item.position,to,snapshot:info.snapshot});toast(action==='removeItem'?'Song removed from Spotify playlist.':'Spotify playlist order updated.');await openCollection(info);refreshAt=0;}
