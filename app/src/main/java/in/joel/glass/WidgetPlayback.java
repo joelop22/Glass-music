@@ -26,7 +26,7 @@ final class WidgetPlayback {
         void start(){
             client=context.getSharedPreferences("glass",0).getString("clientId","");
             if(!client.matches("[a-fA-F0-9]{32}")||!authorised()){fail(null);return;}
-            handler.postDelayed(()->{if(accepted)finish();else fail(null);},8000);
+            handler.postDelayed(()->fail(null),8000);
             remote=PlayerConnection.available();if(remote!=null){send();return;}
             owned=true;
             try{SpotifyAppRemote.connect(context,new ConnectionParams.Builder(client).setRedirectUri("glassmusic://callback").showAuthView(false).build(),new Connector.ConnectionListener(){
@@ -80,7 +80,7 @@ final class WidgetPlayback {
             if(!done.compareAndSet(false,true))return;
             handler.removeCallbacksAndMessages(null);
             if(success){context.getSharedPreferences("glass.widget",0).edit().remove("error").apply();GlassWidget.updateAll(context);}
-            if(owned&&remote!=null){SpotifyAppRemote.disconnect(remote);remote=null;}
+            if(owned&&remote!=null){try{SpotifyAppRemote.disconnect(remote);}catch(Exception ignored){}remote=null;}
             busy.set(false);pending.finish();
         }
     }

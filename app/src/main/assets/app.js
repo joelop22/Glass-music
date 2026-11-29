@@ -51,7 +51,7 @@ function row(item,{onClick=selectItem,menu=true,manage=false,compact=false}={}){
  const text=node('span','row-info');text.append(node('strong','',item.title),node('small','',item.artist||'Spotify'));
  play.append(cover(item.image),text);if(item.duration&&!compact)play.append(node('span','row-end',C.formatTime(item.duration)));
  if(compact)play.append(icon('chevron'));play.onclick=()=>onClick(item);el.append(play);
- if(item.type==='track'&&liked.has(item.uri)){const h=node('button','icon-button row-heart');h.dataset.uri=item.uri;h.setAttribute('aria-label','Toggle Spotify Liked Song');h.setAttribute('aria-pressed',String(!!liked.get(item.uri)));h.append(icon('heart'));h.onclick=()=>toggleLike(item);el.append(h);}
+ if(item.type==='track'&&liked.has(item.uri)&&!compact){const h=node('button','icon-button row-heart');h.dataset.uri=item.uri;h.setAttribute('aria-label','Toggle Spotify Liked Song');h.setAttribute('aria-pressed',String(!!liked.get(item.uri)));h.append(icon('heart'));h.onclick=()=>toggleLike(item);el.append(h);}
  if(menu){const b=node('button','icon-button');b.setAttribute('aria-label','Options for '+item.title);b.append(icon('more'));b.onclick=()=>songMenu(item,manage);el.append(b);}
  return el;
 }
@@ -99,7 +99,7 @@ async function refreshCurrent(){
  try{const data=await api('current');if(data.item){if(connected&&!preview){player={...player,device:data.device?.name||player.device,context:data.context?.uri||''};updatePlayer();return;}const item=C.trackItem(data.item);player={...player,...item,paused:!data.is_playing,position:data.progress_ms||0,shuffle:!!data.shuffle_state,repeat:data.repeat_state==='track'?2:data.repeat_state==='context'?1:0,context:data.context?.uri||'',device:data.device?.name||'This phone'};tick=Date.now();updatePlayer();}}catch(e){/* Connection errors have their own visible surface. */}
 }
 function updatePlayer(){
- const p=player;$('track-title').textContent=p.title||'Nothing playing yet';$('track-artist').textContent=p.artist||'Find something you love.';
+ const p=player;document.querySelectorAll('.widget-preview-title').forEach(el=>el.textContent=p.title||'Your music, closer.');document.querySelectorAll('.widget-preview-artist').forEach(el=>el.textContent=p.artist||'Connect Spotify in GLASS');document.querySelectorAll('.widget-preview-play').forEach(el=>setIcon(el,p.paused?'play':'pause'));document.querySelector('.widget-preview-progress').style.setProperty('--fill',(p.duration?Math.min(100,100*(p.position||0)/p.duration):0)+'%');$('track-title').textContent=p.title||'Nothing playing yet';$('track-artist').textContent=p.artist||'Find something you love.';
  $('mini-title').textContent=p.title||'Your next favourite awaits';$('mini-artist').textContent=p.artist||'Connect Spotify to listen';
  setIcon($('toggle'),p.paused?'play':'pause');setIcon($('mini-toggle'),p.paused?'play':'pause');
  $('toggle').setAttribute('aria-label',p.paused?'Play':'Pause');$('progress').max=p.duration||1;
@@ -114,7 +114,7 @@ function updatePlayer(){
  else if(p.image&&$('full-art').dataset.image!==p.image)renderArtwork(p.image);
  updateHeart();
 }
-function renderArtwork(image){$('player').style.setProperty('--art-url',C.safeImage(image)?'url('+JSON.stringify(C.safeImage(image))+')':'none');const full=$('full-art');full.dataset.image=image;full.replaceChildren(cover(image,'art-fill'));$('mini-art').replaceChildren(cover(image,'art-fill'));}
+function renderArtwork(image){document.querySelectorAll('.widget-preview-art').forEach(el=>el.replaceChildren(cover(image,'art-fill')));$('player').style.setProperty('--art-url',C.safeImage(image)?'url('+JSON.stringify(C.safeImage(image))+')':'none');const full=$('full-art');full.dataset.image=image;full.replaceChildren(cover(image,'art-fill'));$('mini-art').replaceChildren(cover(image,'art-fill'));}
 async function checkLike(uri){try{const data=await api('contains',{uri});liked.set(uri,!!data[0]);if(player.uri===uri)updateHeart();}catch{if(player.uri===uri)updateHeart();}}
 function updateHeart(){document.querySelectorAll('.row-heart').forEach(h=>{h.disabled=heartBusy;h.setAttribute('aria-pressed',String(!!liked.get(h.dataset.uri)));});const saved=!!liked.get(player.uri);$('save-song').setAttribute('aria-pressed',String(saved));$('save-song').setAttribute('aria-label',saved?'Remove from Spotify Liked Songs':'Like in Spotify');$('save-song').disabled=heartBusy||!player.uri;}
 async function toggleLike(item){
