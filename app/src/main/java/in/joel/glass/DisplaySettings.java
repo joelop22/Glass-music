@@ -11,7 +11,7 @@ final class DisplaySettings {
     private DisplaySettings(){}
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("glass.display",Context.MODE_PRIVATE);}
     static int hue(Context c){return prefs(c).getInt("hue",190);}
-    static int accent(Context c){return ColorUtils.HSLToColor(new float[]{hue(c),.82f,.72f});}
+    static int accent(Context c){return ColorUtils.HSLToColor(new float[]{hue(c),.90f,.76f});}
     static boolean flag(Context c,String name,boolean fallback){return prefs(c).getBoolean(name,fallback);}
     static String rotation(Context c){return prefs(c).getString("rotation","auto");}
     static JSONObject read(Context c){

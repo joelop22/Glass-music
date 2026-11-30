@@ -20,7 +20,7 @@ final class SleepTimerStore {
     }
     static JSONObject publicState(Context c){
         JSONObject state=read(c),out=new JSONObject();
-        try{out.put("active",state.optBoolean("active")&&accountMatches(c,state)).put("mode",state.optString("mode","off")).put("canExact",canSchedule(c)).put("remainingMs",SleepTimerPolicy.remaining(state.optLong("deadline"),SystemClock.elapsedRealtime())).put("message",state.optString("message","")).put("error",state.optBoolean("error")).put("paused",state.optBoolean("paused",false));}catch(JSONException ignored){}
+        try{out.put("active",state.optBoolean("active")&&accountMatches(c,state)&&canSchedule(c)).put("mode",state.optString("mode","off")).put("canExact",canSchedule(c)).put("remainingMs",SleepTimerPolicy.remaining(state.optLong("deadline"),SystemClock.elapsedRealtime())).put("message",state.optString("message","")).put("error",state.optBoolean("error")).put("paused",state.optBoolean("paused",false));}catch(JSONException ignored){}
         return out;
     }
     static void changed(Context c){c.sendBroadcast(new Intent(ACTION).setPackage(c.getPackageName()),MediaState.PERMISSION);}

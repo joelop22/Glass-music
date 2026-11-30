@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("glass", MODE_PRIVATE);
         wantRemote=prefs.getBoolean("playerEnabled",false);
         web = new WebView(this);
-        web.setBackgroundColor(0xff0a1018);
+        web.setBackgroundColor(0xff050506);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
                 Uri u=r.getUrl();
                 if ("glass.local".equals(u.getHost()) && "https".equals(u.getScheme())) {
                     String name=u.getPath().equals("/") ? "index.html" : u.getPath().substring(1);
-                    if (!Arrays.asList("index.html","app.js","features.js","display-core.js","style.css","core.js","icons.js","demo.js","sleep-core.js","sleep.js","genre-atlas.png").contains(name)) return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
+                    if (!Arrays.asList("index.html","app.js","features.js","display-core.js","style.css","core.js","icons.js","demo.js","sleep-core.js","sleep.js").contains(name)) return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
                     try { return new WebResourceResponse(name.endsWith("js")?"application/javascript":name.endsWith("css")?"text/css":name.endsWith("png")?"image/png":"text/html", "UTF-8", getAssets().open(name)); }
                     catch(IOException e) { return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0])); }
                 }
@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
         // Size the renderer inside system bars instead of padding its viewport.
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
         android.widget.FrameLayout safeRoot=new android.widget.FrameLayout(this);
-        safeRoot.setBackgroundColor(0xff050b14);
+        safeRoot.setBackgroundColor(0xff050506);
         safeRoot.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
         setContentView(safeRoot);
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(safeRoot,(view,insets)->{
@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
         callback(getIntent());
     }
     @Override protected void onStart() {
-        super.onStart(); foreground=true;androidx.core.content.ContextCompat.registerReceiver(this,sleepReceiver,new IntentFilter(SleepTimerStore.ACTION),MediaState.PERMISSION,null,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+        super.onStart(); foreground=true;if(!SleepTimerService.running&&SleepTimerStore.read(this).optBoolean("active")){String token=SleepTimerStore.read(this).optString("token");SleepTimerService.cancel(this);SleepTimerStore.complete(this,token,"Sleep timer was interrupted. Start it again to pause music later.",true);}androidx.core.content.ContextCompat.registerReceiver(this,sleepReceiver,new IntentFilter(SleepTimerStore.ACTION),MediaState.PERMISSION,null,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         IntentFilter filter=new IntentFilter(MediaState.ACTION);
         androidx.core.content.ContextCompat.registerReceiver(this,mediaReceiver,filter,MediaState.PERMISSION,null,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         androidx.core.content.ContextCompat.registerReceiver(this,powerReceiver,new IntentFilter(Intent.ACTION_BATTERY_CHANGED),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
@@ -394,7 +394,7 @@ public class MainActivity extends Activity {
                 JSONObject data=new JSONObject(payload);String mode=data.getString("mode");int minutes=0;
                 if("duration".equals(mode)){Object value=data.get("minutes");if(!(value instanceof Number)||((Number)value).doubleValue()!=((Number)value).intValue())throw new IllegalArgumentException("Choose whole minutes.");minutes=((Number)value).intValue();SleepTimerPolicy.durationMs(minutes);}
                 if(!prefs.getBoolean("playerEnabled",false))throw new IllegalStateException("Connect the Spotify player first.");
-                SleepTimerService.start(MainActivity.this,mode,minutes);
+                SleepTimerService.start(MainActivity.this,mode,minutes,current!=null&&current.track!=null?current.track.uri:"");
                 if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!getSharedPreferences("glass.sleep",0).getBoolean("notificationAsked",false)){getSharedPreferences("glass.sleep",0).edit().putBoolean("notificationAsked",true).apply();requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},74);}
             }catch(Exception error){JSONObject status=SleepTimerStore.publicState(MainActivity.this);try{status.put("error",true).put("message",error.getMessage()==null?"Could not start sleep timer.":error.getMessage());}catch(JSONException ignored){}event("sleep",status);}});
         }

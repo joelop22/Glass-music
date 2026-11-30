@@ -10,7 +10,7 @@ public final class SleepTimerPolicy {
         if(original==null||original.isEmpty()||current==null||current.isEmpty())return false;
         if(!original.equals(current))return true;
         // Repeat-one can restart the same URI. Require a plausible natural boundary.
-        return duration>0&&previousPosition>=0&&position<2000&&elapsed>=Math.max(0,duration-previousPosition-800)&&elapsed<=duration-previousPosition+8000&&(previousPosition-position>1000||(previousPosition<2000&&elapsed>duration-3000));
+        return duration>0&&previousPosition>=0&&position<2000&&elapsed>=Math.max(0,duration-previousPosition-100)&&elapsed<=duration-previousPosition+8000&&(previousPosition-position>1000||(previousPosition<2000&&elapsed>duration-3000));
     }
     public static long trackDelay(long position,long duration){if(duration<=0)throw new IllegalArgumentException("Spotify did not provide this track’s length.");return Math.max(250,duration-Math.max(0,position));}
 }
