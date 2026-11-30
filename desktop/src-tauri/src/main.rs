@@ -29,8 +29,9 @@ use tauri_plugin_opener::OpenerExt;
 #[tauri::command]async fn spotify(app:AppHandle,window:WebviewWindow,action:String,payload:Option<Value>)->Result<Value>{
  let state=app.state::<AppState>();
  if action=="current"{let mut cache=state.player_cache.lock().await;let epoch=state.epoch.load(Ordering::SeqCst);if cache.2!=epoch{*cache=(0,Value::Null,epoch)}if !window.is_visible().unwrap_or(false)||api::now().saturating_sub(cache.0)<3500{return Ok(cache.1.clone())}let value=state.request("current",&json!({})).await?;*cache=(api::now(),value.clone(),epoch);return Ok(value)}
- state.player_cache.lock().await.0=0;
- if action=="toggle"{return state::control(app.clone(),action).await}state.request(&action,&payload.unwrap_or(json!({}))).await
+ if action=="toggle"{return state::control(app.clone(),action).await}
+ let payload=payload.unwrap_or(json!({}));let mutates=api::build(&action,&payload)?.method!=reqwest::Method::GET;
+ let result=state.request(&action,&payload).await;if mutates{state.player_cache.lock().await.0=0;let _=app.emit("player-refresh",());}result
 }
 #[tauri::command]fn open_spotify(app:AppHandle)->Result<()>{app.opener().open_url("spotify:",None::<&str>).map_err(|_|AppError::new("Spotify could not open. Start the installed Spotify desktop app manually."))}
 fn show_main(app:&AppHandle){if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.unminimize();let _=w.set_focus();}}

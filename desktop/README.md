@@ -40,7 +40,7 @@ Requires Windows, Rust stable, Visual Studio C++ desktop build tools, WebView2 a
 cd desktop
 npm ci --ignore-scripts
 npm test
-cargo test --manifest-path src-tauri/Cargo.toml
+cargo test --locked --manifest-path src-tauri/Cargo.toml
 npm run build
 ```
 
