@@ -26,7 +26,12 @@ use tauri_plugin_opener::OpenerExt;
  state.login.store(false,Ordering::SeqCst);let _=app.emit("account-changed",result.is_ok());result
 }
 #[tauri::command]async fn disconnect(app:AppHandle)->Result<()>{let result=app.state::<AppState>().sign_out().await;let _=app.emit("account-changed",false);let _=app.emit("sleep-changed",Sleep::default());result}
-#[tauri::command]async fn spotify(app:AppHandle,action:String,payload:Option<Value>)->Result<Value>{if action=="toggle"{return state::control(app,action).await}app.state::<AppState>().request(&action,&payload.unwrap_or(json!({}))).await}
+#[tauri::command]async fn spotify(app:AppHandle,window:WebviewWindow,action:String,payload:Option<Value>)->Result<Value>{
+ let state=app.state::<AppState>();
+ if action=="current"{let mut cache=state.player_cache.lock().await;let epoch=state.epoch.load(Ordering::SeqCst);if cache.2!=epoch{*cache=(0,Value::Null,epoch)}if !window.is_visible().unwrap_or(false)||api::now().saturating_sub(cache.0)<3500{return Ok(cache.1.clone())}let value=state.request("current",&json!({})).await?;*cache=(api::now(),value.clone(),epoch);return Ok(value)}
+ state.player_cache.lock().await.0=0;
+ if action=="toggle"{return state::control(app.clone(),action).await}state.request(&action,&payload.unwrap_or(json!({}))).await
+}
 #[tauri::command]fn open_spotify(app:AppHandle)->Result<()>{app.opener().open_url("spotify:",None::<&str>).map_err(|_|AppError::new("Spotify could not open. Start the installed Spotify desktop app manually."))}
 fn show_main(app:&AppHandle){if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.unminimize();let _=w.set_focus();}}
 #[tauri::command]fn open_main(app:AppHandle){show_main(&app)}
@@ -61,7 +66,7 @@ fn main(){
    .on_menu_event(|app,event|match event.id.as_ref(){"show"=>show_main(app),"mini"=>{let a=app.clone();tauri::async_runtime::spawn(async move{if let Err(e)=open_mini(a.clone()).await{let _=a.emit("app-error",e);}});},"quit"=>quit(app.clone()),"cancel"=>{let t=app.state::<AppState>().cancel_sleep("Sleep timer cancelled.");let _=app.emit("sleep-changed",t);},action=>{let a=app.clone();let action=action.to_string();tauri::async_runtime::spawn(async move{if let Err(e)=state::control(a.clone(),action).await{let _=a.emit("app-error",e);}});}})
    .on_tray_icon_event(|tray,event|{if let TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}=event{show_main(tray.app_handle())}}).build(app)?;Ok(())
  })
- .on_window_event(|window,event|{if window.label()=="main"{if let WindowEvent::CloseRequested{api,..}=event{if window.state::<AppState>().prefs.lock().unwrap().close_to_tray{api.prevent_close();let _=window.hide();}else{quit(window.app_handle().clone())}}}})
+ .on_window_event(|window,event|{if let WindowEvent::Focused(true)=event{let _=window.emit("player-refresh",());}if window.label()=="main"{if let WindowEvent::CloseRequested{api,..}=event{if window.state::<AppState>().prefs.lock().unwrap().close_to_tray{api.prevent_close();let _=window.hide();}else{quit(window.app_handle().clone())}}}})
  .invoke_handler(tauri::generate_handler![bootstrap,preferences,sign_in,disconnect,spotify,open_spotify,open_main,open_mini,quit,sleep_timer])
  .run(tauri::generate_context!()).expect("Could not start GLASS");
 }

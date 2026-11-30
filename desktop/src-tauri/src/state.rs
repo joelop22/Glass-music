@@ -6,12 +6,12 @@ use tauri::{AppHandle,Emitter,Manager};
 
 #[derive(Default)]pub struct Session{pub access:String,pub refresh:String,pub expires:u64}
 #[derive(Clone,serde::Serialize,Default)]#[serde(rename_all="camelCase")]pub struct Sleep{pub deadline:u64,pub device:String,pub generation:u64,pub message:String}
-pub struct AppState{pub client:reqwest::Client,pub prefs:Mutex<Preferences>,pub session:AsyncMutex<Session>,pub auth_lock:AsyncMutex<()>,pub login:AtomicBool,pub epoch:AtomicU64,pub retry_until:AtomicU64,pub sleep:Mutex<Sleep>,pub config:PathBuf,pub warning:String}
+pub struct AppState{pub client:reqwest::Client,pub prefs:Mutex<Preferences>,pub session:AsyncMutex<Session>,pub player_cache:AsyncMutex<(u64,Value,u64)>,pub auth_lock:AsyncMutex<()>,pub login:AtomicBool,pub epoch:AtomicU64,pub retry_until:AtomicU64,pub sleep:Mutex<Sleep>,pub config:PathBuf,pub warning:String}
 impl AppState{
  pub fn new(config:PathBuf)->Self{
   let prefs:Preferences=std::fs::read(&config).ok().and_then(|x|serde_json::from_slice(&x).ok()).filter(|p:&Preferences|p.validate().is_ok()).unwrap_or_default();
   let mut session=Session::default();let mut warning=String::new();match auth::load(){Ok(Some(t)) if t.client_id==prefs.client_id=>session.refresh=t.refresh_token,Err(e)=>warning=e.message,_=>{}}
-  Self{client:reqwest::Client::builder().timeout(std::time::Duration::from_secs(18)).redirect(reqwest::redirect::Policy::none()).user_agent("GLASS-Desktop/0.1.0").build().expect("HTTP client"),prefs:Mutex::new(prefs),session:AsyncMutex::new(session),auth_lock:AsyncMutex::new(()),login:AtomicBool::new(false),epoch:AtomicU64::new(0),retry_until:AtomicU64::new(0),sleep:Mutex::new(Sleep::default()),config,warning}
+  Self{client:reqwest::Client::builder().timeout(std::time::Duration::from_secs(18)).redirect(reqwest::redirect::Policy::none()).user_agent("GLASS-Desktop/0.1.0").build().expect("HTTP client"),prefs:Mutex::new(prefs),session:AsyncMutex::new(session),player_cache:AsyncMutex::new((0,Value::Null,0)),auth_lock:AsyncMutex::new(()),login:AtomicBool::new(false),epoch:AtomicU64::new(0),retry_until:AtomicU64::new(0),sleep:Mutex::new(Sleep::default()),config,warning}
  }
  pub fn save_preferences(&self,p:Preferences)->Result<Preferences>{p.validate()?;if let Some(parent)=self.config.parent(){std::fs::create_dir_all(parent)?}let bytes=serde_json::to_vec_pretty(&p).map_err(|_|AppError::new("Could not save settings."))?;let temp=self.config.with_extension("tmp");std::fs::write(&temp,bytes)?;std::fs::rename(&temp,&self.config)?;*self.prefs.lock().unwrap()=p.clone();Ok(p)}
  pub async fn token(&self)->Result<String>{
@@ -27,7 +27,7 @@ impl AppState{
   session.access=access.clone();session.expires=api::now()+data["expires_in"].as_u64().unwrap_or(3600).min(86400)*1000;Ok(access)
  }
  pub async fn request(&self,action:&str,p:&Value)->Result<Value>{
-  let request=api::build(action,p)?;let epoch=self.epoch.load(Ordering::SeqCst);let retry=self.retry_until.load(Ordering::SeqCst);if retry>api::now(){return Err(AppError{message:"Spotify is limiting requests. GLASS will wait before trying again.".into(),code:"rate_limit".into(),retry_after:(retry-api::now()).div_ceil(1000)})}
+  let request=api::build(action,p)?;let epoch=self.epoch.load(Ordering::SeqCst);let retry=self.retry_until.load(Ordering::SeqCst);if retry>api::now(){return Err(AppError{message:"Spotify is limiting requests. GLASS will wait before trying again.".into(),code:"rate_limit".into(),retry_after:retry.saturating_sub(api::now()).div_ceil(1000)})}
   for attempt in 0..2 {
    let token=self.token().await?;if epoch!=self.epoch.load(Ordering::SeqCst){return Err(AppError::auth("Account changed. Try again."))}
    let mut builder=self.client.request(request.method.clone(),format!("https://api.spotify.com/v1{}",request.path)).bearer_auth(token);if let Some(body)=&request.body{builder=builder.json(body)}
