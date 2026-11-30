@@ -1,5 +1,5 @@
 (function(root){
- const defaults={hue:205,reduceEffects:false,rotation:'auto',standbyEnabled:false,nightDimming:true,clock24:true,screensaverMusic:false};
+ const defaults={hue:190,reduceEffects:false,rotation:'auto',standbyEnabled:false,nightDimming:true,clock24:true,screensaverMusic:false};
  function preferences(value={}){
   const result={...defaults};
   if(Number.isInteger(value.hue)&&value.hue>=0&&value.hue<=359)result.hue=value.hue;

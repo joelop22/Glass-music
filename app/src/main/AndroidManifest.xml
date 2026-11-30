@@ -2,6 +2,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <permission android:name="in.joel.glass.permission.INTERNAL" android:protectionLevel="signature"/>
     <uses-permission android:name="in.joel.glass.permission.INTERNAL"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <queries><package android:name="com.spotify.music" /></queries>
     <application android:theme="@style/AppTheme" android:label="GLASS" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:icon="@drawable/icon">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize">
@@ -17,6 +22,13 @@
             <intent-filter><action android:name="android.service.dreams.DreamService"/></intent-filter>
             <meta-data android:name="android.service.dream" android:resource="@xml/glass_dream"/>
         </service>
+        <service android:name=".SleepTimerService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started bounded music sleep timer: observe an authorised Spotify track and pause at its end or a precise user-selected deadline; show a cancelable timer notification. No audio playback, recording, location or notification reading."/>
+        </service>
+        <receiver android:name=".GlassWidget$Basic" android:label="GLASS Basic 2×1" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_basic_info" />
+        </receiver>
         <receiver android:name=".GlassWidget" android:label="GLASS Compact" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_compact_info"/>

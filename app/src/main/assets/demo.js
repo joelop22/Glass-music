@@ -13,6 +13,7 @@ window.GlassDemo=(()=>{
  return {tracks,art,async request(action,p={}){
   await new Promise(r=>setTimeout(r,120));
   if(action==='profile')return {id:'demo-joel',display_name:'Joel'};
+  if(action==='albums')return page(tracks.map(t=>({album:{...t.album,type:'album',artists:t.artists,total_tracks:6}})),p.offset);
   if(action==='playlists')return page(lists,p.offset);
   if(action==='playlist')return lists.find(l=>l.id===p.id)||lists[0];
   if(action==='playlistItems')return {...page(tracks.map(item=>({item})),p.offset),snapshot_id:'demo1'};
