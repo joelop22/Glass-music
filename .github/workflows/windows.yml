@@ -1,0 +1,75 @@
+name: Build GLASS for Windows
+on:
+  push:
+    branches: [main, desktop/windows-v010]
+    paths: ['desktop/**', '.github/workflows/windows.yml']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+      - run: npm ci --ignore-scripts
+      - name: UI behaviour tests
+        run: npm test
+      - name: Native validation
+        run: |
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build per-user installer
+        run: npm run build
+      - name: Native Windows smoke test
+        run: ./scripts/windows-smoke.ps1
+      - name: Upload lockfile and smoke result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLASS-Windows-validation
+          path: |
+            desktop/src-tauri/Cargo.lock
+            desktop/review-native/
+          if-no-files-found: warn
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLASS-Windows-v0.1.0
+          path: |
+            desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            desktop/src-tauri/target/release/glass-desktop.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  ui:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: GLASS-Windows-UI-review
+          path: desktop/review/
+          retention-days: 14

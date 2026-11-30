@@ -11,3 +11,8 @@ __pycache__/
 
 # Local visual validation output; CI publishes it separately.
 ui-review/
+
+# Windows application build output
+desktop/src-tauri/target/
+desktop/review/
+desktop/review-native/
