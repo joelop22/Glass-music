@@ -35,6 +35,8 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
   await page.click('#open-settings');await screenshot('07-settings');
   await page.locator('#accent-hue').evaluate(el=>{el.value='300';el.dispatchEvent(new Event('input'));});await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--hue').trim()),'300');await screenshot('08-accent');
   await page.click('#reset-accent');await page.click('#open-widgets');await screenshot('09-widgets');
+  await page.setViewportSize({width:320,height:780});await screenshot('27-widgets-small');
+  const widgets=await page.locator('#widgets .widget-preview').evaluateAll(items=>items.map(el=>{const r=el.getBoundingClientRect();return {width:r.width,overflow:el.scrollWidth>el.clientWidth+1};}));check(widgets.length===3&&widgets.every(w=>!w.overflow),'All three widget previews fit a small phone');check(await page.locator('#pin-basic').count()===1,'Basic widget pin action exists');await page.setViewportSize({width:393,height:873});
   await page.click('#mini-player');await screenshot('10-player-portrait');
   const portrait=await page.evaluate(()=>{const art=document.querySelector('.full-art').getBoundingClientRect(),utility=document.querySelector('.player-utility').getBoundingClientRect();return {art:art.width,utilityBottom:utility.bottom,height:innerHeight,controls:document.querySelector('.controls').getBoundingClientRect().height};});check(portrait.art<=300&&portrait.art>=240,'Reference player artwork sizing');check(portrait.utilityBottom<=portrait.height,'Visible portrait utility strip');check(await page.locator('.player-utility button').count()===3,'Three utility actions');
   await page.click('#open-queue');await page.locator('#sheet-body .rows .row').first().waitFor();await screenshot('11-queue');await page.click('#close-sheet');
@@ -54,8 +56,8 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
   await page.setViewportSize({width:320,height:640});await page.click('#mini-player');await screenshot('26-small-player');check(await page.evaluate(()=>document.querySelector('.player-utility').getBoundingClientRect().bottom<=innerHeight),'Small player utilities visible');await page.click('#close-player');
   await page.setViewportSize({width:393,height:873});await page.click('nav [data-page="home"]');
   assert.deepEqual(errors,[],'Browser runtime errors');
-  fs.writeFileSync(path.join(output,'checks.json'),JSON.stringify({screens:26,viewports:['393x873','873x393','360x780'],runtimeErrors:errors,layoutFailures,horizontalOverflow:layoutFailures.some(message=>message.startsWith('Horizontal')),rowMargins:'18–20 CSS pixels',liveSpotify:false},null,2));
+  fs.writeFileSync(path.join(output,'checks.json'),JSON.stringify({screens:27,viewports:['393x873','873x393','360x780'],runtimeErrors:errors,layoutFailures,horizontalOverflow:layoutFailures.some(message=>message.startsWith('Horizontal')),rowMargins:'18–20 CSS pixels',liveSpotify:false},null,2));
   assert.deepEqual(layoutFailures,[],'Layout geometry');
-  console.log('Browser UI checks passed: 26 views, portrait/landscape, margins, accent update and no runtime errors.');
+  console.log('Browser UI checks passed: 27 views, portrait/landscape, margins, accent update and no runtime errors.');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

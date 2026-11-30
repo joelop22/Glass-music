@@ -2,13 +2,15 @@
 
 Personal Android Spotify companion with a dark glass interface, Spotify library sync and home-screen widgets.
 
+**v0.4.1:** adds resizable Basic 2×1, Compact 4×1 and Expanded 4×2 native liquid-glass widgets. See [V041.md](V041.md) for sizing, controls and validation.
+
 **v0.4.0:** the approved black editorial / clear-glass UI, matching widgets and a native Spotify sleep timer. Existing hue controls, automatic collection loading and StandBy are retained. See [V04.md](V04.md) for behaviour, permissions and validation.
 
 ## What it does
 
 Browse your Spotify collection, search songs/albums/artists, control playback inside GLASS, save/unsave tracks, manage playlists, view queue and choose Spotify devices. Spotify remains the audio engine and owner of the system media session.
 
-Two native glass-style home-screen widgets provide previous, play/pause and next through Spotify App Remote. Connect the player in GLASS once to authorise it. A button tap reuses a visible connection or opens a short, non-interactive connection, queries fresh playback state and refreshes the widget. Artwork opens GLASS. Widgets do not read notifications. Player updates arrive while GLASS or an active sleep timer is connected, or after a widget command. If Spotify refuses background connection, the widget asks you to reconnect in GLASS. Lock-screen controls and Origin Island use Spotify/OriginOS support; a separate GLASS-branded Island is not implemented.
+Three resizable native glass-style home-screen widget presets provide Spotify App Remote controls. Basic offers play/pause; wider layouts add previous/next and taller layouts add larger artwork with a progress snapshot. Connect the player in GLASS once to authorise it. A button tap reuses a visible connection or opens a short, non-interactive connection, queries fresh playback state and refreshes the widget. Artwork opens GLASS. Widgets do not read notifications. Player updates arrive while GLASS or an active sleep timer is connected, or after a widget command. If Spotify refuses background connection, the widget asks you to reconnect in GLASS. Lock-screen controls and Origin Island use Spotify/OriginOS support; a separate GLASS-branded Island is not implemented.
 
 ## Build and tests
 

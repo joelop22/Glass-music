@@ -49,10 +49,10 @@ public class GlassWidget extends AppWidgetProvider {
         }
     }
     static final class Snapshot {
-        final JSONObject state;final Bitmap artwork,previous,toggle,next,progress;final String error;
+        final JSONObject state;final Bitmap artwork,roundedArtwork,previous,toggle,next,progress;final String error;
         Snapshot(Context c){this(c,MediaState.read(c),MediaState.artwork(c));}
         Snapshot(Context c,JSONObject state,Bitmap artwork){
-            this.state=state;this.artwork=artwork;int accent=DisplaySettings.accent(c);error=c.getSharedPreferences("glass.widget",0).getString("error","");
+            this.state=state;this.artwork=artwork;this.roundedArtwork=rounded(artwork);int accent=DisplaySettings.accent(c);error=c.getSharedPreferences("glass.widget",0).getString("error","");
             previous=tinted(c,R.drawable.ic_previous,0xffedf4f8);next=tinted(c,R.drawable.ic_next,0xffedf4f8);toggle=toggle(c,state.optBoolean("paused",true)?R.drawable.ic_play:R.drawable.ic_pause,accent);
             progress=Bitmap.createBitmap(600,14,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(progress);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(0x555b6c7a);canvas.drawRoundRect(4,5,596,9,2,2,p);
             float fraction=state.optLong("duration",0)<=0?0:Math.max(0,Math.min(1,(float)state.optLong("position",0)/state.optLong("duration")));p.setColor(accent);float x=4+592*fraction;canvas.drawRoundRect(4,5,x,9,2,2,p);if(fraction>0)canvas.drawCircle(x,7,4,p);
@@ -68,7 +68,7 @@ public class GlassWidget extends AppWidgetProvider {
         views.setViewVisibility(R.id.widget_artist,fit.artist?View.VISIBLE:View.GONE);views.setViewVisibility(R.id.widget_art,fit.artwork?View.VISIBLE:View.GONE);
         views.setContentDescription(R.id.widget_root,title+", "+artist+". Open GLASS player");views.setContentDescription(R.id.widget_toggle,data.state.optBoolean("paused",true)?"Play":"Pause");
         views.setImageViewBitmap(R.id.widget_background,GlassSurface.widget(data.artwork,Math.round(size.getWidth()),Math.round(size.getHeight()),DisplaySettings.accent(c),budget));
-        if(data.artwork!=null)views.setImageViewBitmap(R.id.widget_art,data.artwork);else views.setImageViewResource(R.id.widget_art,R.drawable.widget_music);
+        if(data.artwork!=null)views.setImageViewBitmap(R.id.widget_art,data.roundedArtwork);else views.setImageViewResource(R.id.widget_art,R.drawable.widget_music);
         if(Build.VERSION.SDK_INT>=31){views.setViewLayoutWidth(R.id.widget_art,fit.coverDp,TypedValue.COMPLEX_UNIT_DIP);views.setViewLayoutHeight(R.id.widget_art,fit.coverDp,TypedValue.COMPLEX_UNIT_DIP);}
         if(!fit.artwork)views.setViewPadding(R.id.widget_copy,0,0,dp(c,4),0);
         views.setOnClickPendingIntent(R.id.widget_root,open(c,id));views.setOnClickPendingIntent(R.id.widget_art,open(c,id));
@@ -76,6 +76,11 @@ public class GlassWidget extends AppWidgetProvider {
         if(!basic){views.setImageViewBitmap(R.id.widget_previous,data.previous);views.setImageViewBitmap(R.id.widget_next,data.next);views.setOnClickPendingIntent(R.id.widget_previous,control(c,id,"previous"));views.setOnClickPendingIntent(R.id.widget_next,control(c,id,"next"));}
         if(expanded)views.setImageViewBitmap(R.id.widget_progress,data.progress);
         return views;
+    }
+    private static Bitmap rounded(Bitmap source){
+        if(source==null)return null;int size=Math.min(192,Math.min(source.getWidth(),source.getHeight()));
+        Bitmap result=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(result);Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        BitmapShader shader=new BitmapShader(source,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);float scale=Math.max((float)size/source.getWidth(),(float)size/source.getHeight());Matrix matrix=new Matrix();matrix.setScale(scale,scale);matrix.postTranslate((size-source.getWidth()*scale)/2,(size-source.getHeight()*scale)/2);shader.setLocalMatrix(matrix);paint.setShader(shader);canvas.drawRoundRect(0,0,size,size,size*.15f,size*.15f,paint);return result;
     }
     private static int dp(Context c,int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
     private static Bitmap toggle(Context c,int resource,int accent){Bitmap b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setShader(new LinearGradient(0,8,0,88,new int[]{blend(accent,0xffffffff,.35f),accent,blend(accent,0xff061219,.15f)},null,Shader.TileMode.CLAMP));canvas.drawCircle(48,48,40,p);p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.4f);p.setColor(0xaaffffff);canvas.drawCircle(48,48,39,p);android.graphics.drawable.Drawable icon=c.getDrawable(resource).mutate();icon.setTint(0xff071518);icon.setBounds(30,30,66,66);icon.draw(canvas);return b;}
