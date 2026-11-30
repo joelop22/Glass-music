@@ -25,6 +25,10 @@
         <service android:name=".SleepTimerService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started bounded music sleep timer: observe an authorised Spotify track and pause at its end or a precise user-selected deadline; show a cancelable timer notification. No audio playback, recording, location or notification reading."/>
         </service>
+        <receiver android:name=".GlassWidget$Basic" android:label="GLASS Basic 2×1" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_basic_info" />
+        </receiver>
         <receiver android:name=".GlassWidget" android:label="GLASS Compact" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_compact_info"/>

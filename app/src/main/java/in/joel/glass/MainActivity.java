@@ -414,7 +414,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void pinWidget(String kind){runOnUiThread(() -> {
             AppWidgetManager manager=getSystemService(AppWidgetManager.class);
             if(manager!=null && manager.isRequestPinAppWidgetSupported()) {
-                Class<?> widget="expanded".equals(kind)?GlassWidget.Expanded.class:GlassWidget.class;
+                Class<?> widget="basic".equals(kind)?GlassWidget.Basic.class:"expanded".equals(kind)?GlassWidget.Expanded.class:GlassWidget.class;
                 manager.requestPinAppWidget(new ComponentName(MainActivity.this,widget),null,null);
             } else error("Long-press your home screen, choose Widgets, then GLASS.");
         });}

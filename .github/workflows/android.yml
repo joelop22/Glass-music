@@ -1,7 +1,7 @@
 name: Validate and sign Android release
 on:
   push:
-    branches: [main, upgrade/glass-v02, upgrade/glass-v03, fix/reference-ui-v031, upgrade/glass-v04]
+    branches: [main, upgrade/glass-v02, upgrade/glass-v03, fix/reference-ui-v031, upgrade/glass-v04, upgrade/widgets-v041]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -56,6 +56,14 @@ jobs:
         with:
           name: GLASS-v03-ui-review
           path: ui-review/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload actual Android widget renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLASS-native-widget-review
+          path: app/build/reports/widget-review/
           if-no-files-found: ignore
           retention-days: 14
       - name: Show Android check failures
