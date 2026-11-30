@@ -10,7 +10,7 @@
   document.body.classList.toggle('low-effects',preferences.reduceEffects);
   document.body.classList.toggle('portrait-player',preferences.rotation==='portrait');
   $('accent-hue').value=preferences.hue;$('accent-hue').setAttribute('aria-valuetext',preferences.hue+' degrees');
-  $('accent-label').textContent=preferences.hue===205?'Ice blue':'Accent · '+preferences.hue+'°';
+  $('accent-label').textContent=preferences.hue===190?'Ice blue':'Accent · '+preferences.hue+'°';
   $('reduce-effects').setAttribute('aria-pressed',String(preferences.reduceEffects));$('reduce-effects').textContent=preferences.reduceEffects?'On':'Off';
   $('rotation-mode').value=preferences.rotation;$('standby-enabled').checked=preferences.standbyEnabled;$('night-dimming').checked=preferences.nightDimming;$('clock-style').value=preferences.clock24?'24':'12';$('screensaver-music').checked=preferences.screensaverMusic;
   try{localStorage.setItem(KEY,JSON.stringify(preferences));localStorage.setItem('glass.lowEffects',String(preferences.reduceEffects));}catch{}
@@ -48,7 +48,7 @@
  }
  function evaluate(){if(D.shouldStandby(preferences,environment,dismissed))openStandby(false);else if(!manualPreview&&$('standby').open)closeStandby(false);}
  window.closeStandby=closeStandby;
- $('accent-hue').oninput=()=>update('hue',Number($('accent-hue').value));$('reset-accent').onclick=()=>update('hue',205);
+ $('accent-hue').oninput=()=>update('hue',Number($('accent-hue').value));$('reset-accent').onclick=()=>update('hue',190);
  $('reduce-effects').onclick=()=>update('reduceEffects',!preferences.reduceEffects);
  $('rotation-mode').onchange=()=>update('rotation',$('rotation-mode').value);
  $('standby-enabled').onchange=()=>{dismissed=false;update('standbyEnabled',$('standby-enabled').checked);};

@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver mediaReceiver=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent intent){if(remote==null)event("media",MediaState.read(MainActivity.this));}
     };
+    private final BroadcastReceiver sleepReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){event("sleep",SleepTimerStore.publicState(MainActivity.this));}};
     private final List<String> pending = new ArrayList<>();
 
     @Override public void onCreate(Bundle state) {
@@ -78,8 +79,8 @@ public class MainActivity extends Activity {
                 Uri u=r.getUrl();
                 if ("glass.local".equals(u.getHost()) && "https".equals(u.getScheme())) {
                     String name=u.getPath().equals("/") ? "index.html" : u.getPath().substring(1);
-                    if (!Arrays.asList("index.html","app.js","features.js","display-core.js","style.css","core.js","icons.js","demo.js").contains(name)) return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
-                    try { return new WebResourceResponse(name.endsWith("js")?"application/javascript":name.endsWith("css")?"text/css":"text/html", "UTF-8", getAssets().open(name)); }
+                    if (!Arrays.asList("index.html","app.js","features.js","display-core.js","style.css","core.js","icons.js","demo.js","sleep-core.js","sleep.js","genre-atlas.png").contains(name)) return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
+                    try { return new WebResourceResponse(name.endsWith("js")?"application/javascript":name.endsWith("css")?"text/css":name.endsWith("png")?"image/png":"text/html", "UTF-8", getAssets().open(name)); }
                     catch(IOException e) { return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0])); }
                 }
                 return null;
@@ -111,14 +112,14 @@ public class MainActivity extends Activity {
         callback(getIntent());
     }
     @Override protected void onStart() {
-        super.onStart(); foreground=true;
+        super.onStart(); foreground=true;androidx.core.content.ContextCompat.registerReceiver(this,sleepReceiver,new IntentFilter(SleepTimerStore.ACTION),MediaState.PERMISSION,null,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         IntentFilter filter=new IntentFilter(MediaState.ACTION);
         androidx.core.content.ContextCompat.registerReceiver(this,mediaReceiver,filter,MediaState.PERMISSION,null,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         androidx.core.content.ContextCompat.registerReceiver(this,powerReceiver,new IntentFilter(Intent.ACTION_BATTERY_CHANGED),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         settings(); if(ready)event("resume",obj("status","ready"));
         if(wantRemote)connect(false);
     }
-    @Override protected void onStop() { foreground=false;environment();setStandbyWindow(false);unregisterReceiver(powerReceiver);unregisterReceiver(mediaReceiver); if(!connecting) disconnect(); super.onStop(); }
+    @Override protected void onStop() { foreground=false;environment();setStandbyWindow(false);unregisterReceiver(powerReceiver);unregisterReceiver(mediaReceiver);unregisterReceiver(sleepReceiver); if(!connecting) disconnect(); super.onStop(); }
     @Override protected void onDestroy() { disconnect(); worker.shutdownNow(); web.removeJavascriptInterface("GlassNative"); web.destroy(); super.onDestroy(); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); callback(intent); if(ready)handleOpenIntent(intent); }
 
@@ -139,7 +140,7 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> { if(isDestroyed())return; if(ready) web.evaluateJavascript(script,null); else pending.add(script); });
     }
     private void error(String message) { event("error",obj("message",message)); }
-    private void settings() { event("settings",obj("clientId",prefs.getString("clientId",""),"authorized",String.valueOf(!secret("refresh").isEmpty()),"fingerprint",fingerprint(),"packageName",getPackageName(),"syncEnabled",String.valueOf(prefs.getInt("scopeVersion",0)>=2))); event("preferences",DisplaySettings.read(this));environment(); }
+    private void settings() { event("settings",obj("clientId",prefs.getString("clientId",""),"authorized",String.valueOf(!secret("refresh").isEmpty()),"fingerprint",fingerprint(),"packageName",getPackageName(),"syncEnabled",String.valueOf(prefs.getInt("scopeVersion",0)>=2))); event("preferences",DisplaySettings.read(this));event("sleep",SleepTimerStore.publicState(this));environment(); }
     @Override public void onConfigurationChanged(android.content.res.Configuration configuration){
         super.onConfigurationChanged(configuration);environment();
     }
@@ -365,7 +366,7 @@ public class MainActivity extends Activity {
     public class Bridge {
         @JavascriptInterface public void configure(String id){runOnUiThread(() -> {
             if(!id.matches("[a-fA-F0-9]{32}")){error("Client ID should be 32 hexadecimal characters.");return;}
-            if(!id.equals(prefs.getString("clientId",""))){wantRemote=false;disconnect();synchronized(accountLock){accountEpoch.incrementAndGet();prefs.edit().clear().putString("clientId",id).apply();}MediaState.clear(MainActivity.this);}
+            if(!id.equals(prefs.getString("clientId",""))){wantRemote=false;SleepTimerService.cancel(MainActivity.this);disconnect();synchronized(accountLock){accountEpoch.incrementAndGet();prefs.edit().clear().putString("clientId",id).apply();}MediaState.clear(MainActivity.this);}
             settings();event("notice",obj("message","Client ID saved. You can now connect and sign in."));
         });}
         @JavascriptInterface public void copyFingerprint(){runOnUiThread(() -> {
@@ -374,7 +375,7 @@ public class MainActivity extends Activity {
         });}
         @JavascriptInterface public void connect(){runOnUiThread(() -> MainActivity.this.connect(true));}
         @JavascriptInterface public void authorize(){runOnUiThread(() -> MainActivity.this.authorize());}
-        @JavascriptInterface public void logout(){runOnUiThread(() -> {wantRemote=false;disconnect();synchronized(accountLock){accountEpoch.incrementAndGet();String id=prefs.getString("clientId","");prefs.edit().clear().putString("clientId",id).apply();}MediaState.clear(MainActivity.this);settings();event("logout",obj("status","done"));});}
+        @JavascriptInterface public void logout(){runOnUiThread(() -> {wantRemote=false;SleepTimerService.cancel(MainActivity.this);disconnect();synchronized(accountLock){accountEpoch.incrementAndGet();String id=prefs.getString("clientId","");prefs.edit().clear().putString("clientId",id).apply();}MediaState.clear(MainActivity.this);settings();event("logout",obj("status","done"));});}
         @JavascriptInterface public void ready(){runOnUiThread(() -> {settings();event("media",MediaState.read(MainActivity.this));});}
         @JavascriptInterface public void displayOptions(String payload){
             if(payload==null||payload.length()>2048)return;
@@ -382,6 +383,20 @@ public class MainActivity extends Activity {
                 try{DisplaySettings.update(MainActivity.this,new JSONObject(payload));applyRotation();GlassWidget.updateAll(MainActivity.this);event("preferences",DisplaySettings.read(MainActivity.this));}
                 catch(Exception e){error("Could not save display settings.");}
             });
+        }
+        @JavascriptInterface public void sleepTimer(String action,String payload){
+            if(payload==null||payload.length()>1024)return;
+            runOnUiThread(()->{try{
+                if("status".equals(action)){event("sleep",SleepTimerStore.publicState(MainActivity.this));return;}
+                if("cancel".equals(action)){SleepTimerService.cancel(MainActivity.this);event("sleep",SleepTimerStore.publicState(MainActivity.this));return;}
+                if("access".equals(action)){if(android.os.Build.VERSION.SDK_INT>=31)startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));return;}
+                if(!"start".equals(action)||!foreground)return;
+                JSONObject data=new JSONObject(payload);String mode=data.getString("mode");int minutes=0;
+                if("duration".equals(mode)){Object value=data.get("minutes");if(!(value instanceof Number)||((Number)value).doubleValue()!=((Number)value).intValue())throw new IllegalArgumentException("Choose whole minutes.");minutes=((Number)value).intValue();SleepTimerPolicy.durationMs(minutes);}
+                if(!prefs.getBoolean("playerEnabled",false))throw new IllegalStateException("Connect the Spotify player first.");
+                SleepTimerService.start(MainActivity.this,mode,minutes);
+                if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!getSharedPreferences("glass.sleep",0).getBoolean("notificationAsked",false)){getSharedPreferences("glass.sleep",0).edit().putBoolean("notificationAsked",true).apply();requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},74);}
+            }catch(Exception error){JSONObject status=SleepTimerStore.publicState(MainActivity.this);try{status.put("error",true).put("message",error.getMessage()==null?"Could not start sleep timer.":error.getMessage());}catch(JSONException ignored){}event("sleep",status);}});
         }
         @JavascriptInterface public void standbyWindow(boolean enabled){runOnUiThread(() -> setStandbyWindow(enabled));}
         @JavascriptInterface public void standbyDim(boolean dim){runOnUiThread(() -> {

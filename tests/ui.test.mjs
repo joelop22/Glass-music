@@ -10,15 +10,16 @@ async function screen(overrides={}){
  const dom=new JSDOM(html,{url:'https://glass.local/',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window;w.scrollTo=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
- const calls=[];
+ const calls=[];let nativeSleep={canExact:true};
  w.GlassNative={
   ready(){w.glassEvent('settings',{clientId:'a'.repeat(32),authorized:'true',syncEnabled:'true',mediaAccess:'false',packageName:'in.joel.glass',fingerprint:'TEST'});w.glassEvent('resume',{});},
   library(id,action,payload){const p=JSON.parse(payload);calls.push({action,p});Promise.resolve().then(()=>overrides[action]?overrides[action](p,w):w.GlassDemo.request(action,p)).then(data=>w.glassEvent('response',{id,data}),e=>w.glassEvent('response',{id,error:e.message,retryAfterMs:e.retryAfterMs||0}));},
   command(action,value){calls.push({action:'command',command:action,value});},
+  sleepTimer(action,payload){const p=JSON.parse(payload);calls.push({action:'sleepTimer',operation:action,p});if(overrides.sleep){overrides.sleep(action,p,w);return;}if(action==='start')nativeSleep={active:true,mode:p.mode,canExact:true,remainingMs:(p.minutes||3)*60000};if(action==='cancel')nativeSleep={active:false,canExact:true,message:'Sleep timer canceled.'};if(action!=='access')w.glassEvent('sleep',nativeSleep);},
   pinWidget(kind){calls.push({action:'pinWidget',kind});},
   displayOptions(payload){calls.push({action:'displayOptions',p:JSON.parse(payload)});},standbyWindow(enabled){calls.push({action:'standbyWindow',enabled});},standbyDim(){},screenSaverSettings(){},configure(){},connect(){},authorize(){},logout(){},copyFingerprint(){},systemMediaSettings(){}
  };
- w.eval(['icons.js','core.js','display-core.js','demo.js','app.js','features.js'].map(file=>fs.readFileSync(path.join(root,file),'utf8')).join('\n;\n'));
+ w.eval(['icons.js','core.js','display-core.js','demo.js','sleep-core.js','app.js','features.js','sleep.js'].map(file=>fs.readFileSync(path.join(root,file),'utf8')).join('\n;\n'));
  await wait(350);
  return {dom,w,calls,$:id=>w.document.getElementById(id),close:()=>dom.window.close()};
 }
@@ -152,7 +153,7 @@ test('compact header follows navigation and liked songs load every page',async()
  const s=await screen({liked:(p,w)=>({items:[{track:w.GlassDemo.tracks[p.offset?1:0]}],total:2,next:p.offset===0?'more':null})});try{
   assert.equal(s.$('settings-button').hidden,false);assert.equal(s.$('header-title').hidden,true);
   s.w.document.querySelector('nav [data-page="library"]').click();await wait(60);
-  assert.equal(s.$('settings-button').hidden,true);assert.equal(s.$('create-playlist').hidden,false);assert.equal(s.$('header-title').textContent,'Your library');
+  assert.equal(s.$('settings-button').hidden,true);assert.equal(s.$('create-playlist').hidden,false);assert.equal(s.$('header-title').textContent,'Your collection.');
   s.w.document.querySelector('#library-filters [data-kind="liked"]').click();await wait(100);
   assert.equal(s.$('collection-title').textContent,'Liked Songs');assert.equal(s.$('collection-results').querySelectorAll('.row').length,2);assert.equal(s.$('header-back').hidden,false);
   assert.deepEqual(s.calls.filter(c=>c.action==='liked').map(c=>c.p.offset),[0,1]);
@@ -166,5 +167,31 @@ test('artist play controls send the artist URI and keep albums as a compact card
   s.$('search-results').querySelector('.row-play').click();await wait(180);
   assert.equal(s.$('collection-results').className,'cards');assert.ok(s.$('collection-results').querySelectorAll('.card').length>0);
   s.$('collection-play').click();assert.equal(s.calls.findLast(c=>c.action==='command').value,'spotify:artist:'+s.w.GlassDemo.tracks[0].id);
+ }finally{s.close();}
+});
+
+test('sleep duration starts natively and never uses a JavaScript pause timeout',async()=>{
+ const s=await screen();try{
+  s.$('sleep-button').click();s.w.document.querySelector('.sleep-presets [data-minutes="15"]').click();
+  assert.equal(s.calls.findLast(x=>x.action==='sleepTimer'&&x.operation==='start').p.minutes,15);assert.equal(s.$('sheet').open,false);assert.equal(s.$('sleep-status').hidden,false);assert.match(s.$('sleep-summary').textContent,/15:00|14:59/);
+  s.w.glassEvent('sleep',{active:true,mode:'duration',canExact:true,remainingMs:0});assert.match(s.$('sleep-countdown').textContent,/Pausing Spotify/);assert.equal(s.calls.filter(x=>x.action==='command').length,0);
+ }finally{s.close();}
+});
+test('sleep permission and custom duration are validated before native start',async()=>{
+ const s=await screen({sleep:(action,p,w)=>{if(action==='status')w.glassEvent('sleep',{canExact:false});}});try{
+  s.$('sleep-button').click();s.w.document.querySelector('.sleep-presets button').click();assert.equal(s.calls.some(x=>x.action==='sleepTimer'&&x.operation==='start'),false);assert.match(s.$('toast').textContent,/Alarms & reminders/);
+  s.w.glassEvent('sleep',{canExact:true});s.$('sleep-minutes').value='0';s.$('sleep-minutes').form.dispatchEvent(new s.w.Event('submit',{cancelable:true}));assert.equal(s.calls.some(x=>x.action==='sleepTimer'&&x.operation==='start'),false);assert.match(s.$('toast').textContent,/1–720/);
+ }finally{s.close();}
+});
+test('end of track, cancellation and notification navigation use native timer state',async()=>{
+ const s=await screen();try{
+  s.w.glassEvent('player',{title:'Blue Hour',uri:s.w.GlassDemo.tracks[0].uri,paused:false});s.w.glassEvent('navigate',{screen:'sleep'});assert.equal(s.$('sheet').open,true);s.$('sleep-end-track').click();assert.equal(s.calls.findLast(x=>x.action==='sleepTimer'&&x.operation==='start').p.mode,'track');
+  s.$('sleep-button').click();s.$('sleep-cancel').click();assert.equal(s.$('sleep-status').hidden,true);assert.equal(s.calls.findLast(x=>x.action==='sleepTimer').operation,'cancel');
+ }finally{s.close();}
+});
+test('timer status updates cannot re-enable an unrelated playlist submit',async()=>{
+ const s=await screen({createPlaylist:()=>new Promise(()=>{})});try{
+  s.$('sleep-button').click();s.w.document.querySelector('.sleep-presets button').click();s.$('create-playlist').click();s.$('playlist-name').value='Night';s.$('playlist-name').form.dispatchEvent(new s.w.Event('submit',{cancelable:true}));await wait(20);const submit=s.$('playlist-name').form.querySelector('[type=submit]');assert.equal(submit.disabled,true);
+  s.w.glassEvent('sleep',{active:true,mode:'duration',canExact:true,remainingMs:12000});assert.equal(submit.disabled,true);
  }finally{s.close();}
 });

@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
   const url=new URL(request.url,'http://localhost'),name=url.pathname==='/'?'index.html':url.pathname.slice(1);
   if(!/^[a-zA-Z0-9.-]+$/.test(name)){response.writeHead(404).end();return;}
   const file=path.join(root,name);if(!fs.existsSync(file)){response.writeHead(404).end();return;}
-  const type=name.endsWith('.js')?'application/javascript':name.endsWith('.css')?'text/css':'text/html';
+  const type=name.endsWith('.js')?'application/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html';
   response.writeHead(200,{'Content-Type':type});response.end(fs.readFileSync(file));
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -25,8 +25,8 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
  try{
   await page.goto('http://127.0.0.1:'+server.address().port+'/?demo=1');await page.locator('#home-playlists .card').first().waitFor();
   await screenshot('01-home');
-  const home=await page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width,height:r.height};};return {header:rect('.topbar'),tile:rect('.shortcut'),card:rect('.card-cover'),mini:rect('.mini'),nav:rect('nav')};});
-  check(home.header.top>=12&&home.header.height<=48,'Compact header geometry');check(home.tile.height<=58,'Compact shortcut tiles');check(home.card.width<125,'Three standard sized cards');check(home.mini.height<=62&&home.nav.height<=55,'Compact player and navigation');
+  const home=await page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width,height:r.height};};return {header:rect('.topbar'),feature:rect('#feature-art'),card:rect('.card-cover'),mini:rect('.mini'),nav:rect('nav')};});
+  check(home.header.top>=12&&home.header.height<=86,'Compact header geometry');check(home.feature.width<=285&&home.feature.width>=190,'Standard feature artwork');check(home.card.width<125,'Three standard sized cards');check(home.mini.height<=62&&home.nav.height<=55,'Compact player and navigation');
   await page.click('nav [data-page="search"]');await screenshot('02-search');
   await page.click('nav [data-page="library"]');await page.locator('#library-results .row').first().waitFor();await screenshot('03-library');
   await page.click('#library-filters [data-kind="liked"]');await page.locator('#collection-results .row').first().waitFor();await screenshot('04-liked');await page.click('nav [data-page="library"]');await page.locator('#library-results .row').nth(1).waitFor();
@@ -38,7 +38,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
   await page.click('#mini-player');await screenshot('10-player-portrait');
   const portrait=await page.evaluate(()=>{const art=document.querySelector('.full-art').getBoundingClientRect(),utility=document.querySelector('.player-utility').getBoundingClientRect();return {art:art.width,utilityBottom:utility.bottom,height:innerHeight,controls:document.querySelector('.controls').getBoundingClientRect().height};});check(portrait.art<=300&&portrait.art>=240,'Reference player artwork sizing');check(portrait.utilityBottom<=portrait.height,'Visible portrait utility strip');check(await page.locator('.player-utility button').count()===3,'Three utility actions');
   await page.click('#open-queue');await page.locator('#sheet-body .rows .row').first().waitFor();await screenshot('11-queue');await page.click('#close-sheet');
-  await page.click('#output-device');await page.locator('#sheet-body .sheet-action').first().waitFor();await screenshot('12-devices');await page.click('#close-sheet');await page.click('#close-player');
+  await page.click('#output-device');await page.locator('#sheet-body .device-card').first().waitFor();await screenshot('12-devices');await page.click('#close-sheet');await page.click('#close-player');
   await page.click('nav [data-page="library"]');await page.click('#create-playlist');await screenshot('13-create-playlist');await page.click('#close-sheet');
   await page.setViewportSize({width:873,height:393});await page.click('#mini-player');await screenshot('14-player-landscape');
   check(await page.evaluate(()=>document.querySelector('.player-utility').getBoundingClientRect().bottom<=innerHeight),'Landscape utility strip fits');await page.click('#close-player');
@@ -48,9 +48,14 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
   await page.click('#library-results .row-play >> nth=0');await page.locator('#collection-results .row').first().waitFor();await screenshot('18-album');
   await page.click('nav [data-page="search"]');await page.click('#search-filters [data-type="artist"]');await page.fill('#query','Aster');await page.click('#search-form [type=submit]');await page.locator('#search-results .row').first().waitFor();await screenshot('19-artist-search');
   await page.click('#search-results .row-play >> nth=0');await page.locator('#collection-results .card').first().waitFor();await screenshot('20-artist');
+  await page.click('#mini-player');await page.click('#sleep-button');await screenshot('21-sleep-timer');await page.click('.sleep-presets [data-minutes="15"]');await page.waitForFunction(()=>!document.querySelector('#sleep-status').hidden);await screenshot('22-sleep-countdown');
+  await page.click('#sleep-button');await page.click('#sleep-cancel');await page.click('#close-sheet');await page.click('#player-menu');await screenshot('23-song-options');await page.click('#sheet-body .sheet-action:has-text("Add to playlist")');await page.locator('#sheet-body .rows .row').first().waitFor();await screenshot('24-add-to-playlist');await page.click('#close-sheet');await page.click('#close-player');
+  await page.click('nav [data-page="home"]');await page.click('#settings-button');await page.click('#open-settings');await page.click('#open-connection');await screenshot('25-connection');
+  await page.setViewportSize({width:320,height:640});await page.click('#mini-player');await screenshot('26-small-player');check(await page.evaluate(()=>document.querySelector('.player-utility').getBoundingClientRect().bottom<=innerHeight),'Small player utilities visible');await page.click('#close-player');
+  await page.setViewportSize({width:393,height:873});await page.click('nav [data-page="home"]');
   assert.deepEqual(errors,[],'Browser runtime errors');
-  fs.writeFileSync(path.join(output,'checks.json'),JSON.stringify({screens:20,viewports:['393x873','873x393','360x780'],runtimeErrors:errors,layoutFailures,horizontalOverflow:layoutFailures.some(message=>message.startsWith('Horizontal')),rowMargins:'18–20 CSS pixels',liveSpotify:false},null,2));
+  fs.writeFileSync(path.join(output,'checks.json'),JSON.stringify({screens:26,viewports:['393x873','873x393','360x780'],runtimeErrors:errors,layoutFailures,horizontalOverflow:layoutFailures.some(message=>message.startsWith('Horizontal')),rowMargins:'18–20 CSS pixels',liveSpotify:false},null,2));
   assert.deepEqual(layoutFailures,[],'Layout geometry');
-  console.log('Browser UI checks passed: 20 views, portrait/landscape, margins, accent update and no runtime errors.');
+  console.log('Browser UI checks passed: 26 views, portrait/landscape, margins, accent update and no runtime errors.');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

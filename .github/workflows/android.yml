@@ -1,7 +1,7 @@
 name: Validate and sign Android release
 on:
   push:
-    branches: [main, upgrade/glass-v02, upgrade/glass-v03, fix/reference-ui-v031]
+    branches: [main, upgrade/glass-v02, upgrade/glass-v03, fix/reference-ui-v031, upgrade/glass-v04]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -30,6 +30,8 @@ jobs:
           npm ci --ignore-scripts
       - name: Test and compile unsigned upgrade
         run: |
+          node --check app/src/main/assets/sleep-core.js
+          node --check app/src/main/assets/sleep.js
           node --check app/src/main/assets/app.js
           node --check app/src/main/assets/features.js
           node --check app/src/main/assets/display-core.js
