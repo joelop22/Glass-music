@@ -55,6 +55,15 @@ const { chromium } = require("playwright"),
       rows.every((x) => !x),
       name + " row clipping",
     );
+    if (!name.includes("mini")) {
+      const fit = await page.evaluate(() => {
+        const sidebar = document.querySelector(".sidebar").getBoundingClientRect();
+        const profile = document.querySelector(".side-profile").getBoundingClientRect();
+        const bar = document.querySelector(".player-bar").getBoundingClientRect();
+        return profile.bottom <= sidebar.bottom + 1 && profile.bottom <= bar.top + 1;
+      });
+      assert(fit, name + " account must stay above the player bar");
+    }
     checks.push(name);
   }
   try {
@@ -103,6 +112,8 @@ const { chromium } = require("playwright"),
     await page.setViewportSize({ width: 800, height: 600 });
     await page.click("nav [data-page=home]");
     await shot("11-small-window");
+    await page.setViewportSize({width:780,height:590});
+    await shot("16-minimum-window");
     await page.setViewportSize({ width: 1366, height: 768 });
     await shot("12-wide-window");
     await page.goto(

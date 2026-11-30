@@ -1600,3 +1600,17 @@ dialog::backdrop {
   scrollbar-width: thin;
   scrollbar-color: #ffffff18 transparent;
 }
+
+/* Keep account/settings clear of the player in short desktop windows. */
+@media (max-height: 680px) and (min-width: 701px) {
+  .sidebar { padding: 12px 10px 8px; }
+  .wordmark { font-size: 28px; line-height: 31px; margin: 0 14px 12px; }
+  .side-caption { display: none; }
+  nav { gap: 4px; }
+  nav button { min-height: 36px; height: 36px; padding: 8px 14px; }
+  .side-divider { margin: 12px 13px 8px; }
+  .side-link { min-height: 32px; height: 32px; padding: 6px 14px; }
+  .sidebar-playlists { display: none; }
+  .sidebar-bottom { padding-top: 5px; }
+  .side-profile { padding-top: 8px; }
+}
